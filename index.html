@@ -53,7 +53,7 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
 .foot{margin-top:.8em}
 #endStats{color:var(--gold)}
 .tabs{display:flex;gap:.4em;justify-content:center;margin-bottom:.6em}
-.tabs button.on{background:#2f6bd0;border-color:#ffd23f}
+.tabs button.on,.btns button.on{background:#2f6bd0;border-color:#ffd23f}
 .bp{color:#ffd23f;font-style:normal;font-size:.85em}
 .owned{color:#9fe8b0}
 .lock{color:#8a94a8}
@@ -109,7 +109,8 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
         <li>낚여 올라온 물고기는 공중에서 다시 눌러 사슬 채찍. 정점에서 치면 완벽!</li>
         <li>돈으로 사슬을 강화하고, 보스를 잡아 깊은 바다의 봉인을 풀자 (S 상점, M 소리)</li>
         <li>돌연변이 물고기는 비싸지만 거칠다. 아주 드물게 나타나는 황금 물고기는 놓치지 마!</li>
-        <li>물고기에서 설계도 조각이 나온다. 모아서 상점의 총기 공방에서 총을 만들고 장착하면 보너스!</li>
+        <li>설계도 조각은 보물상자, 도전 과제, 낚시 중 드롭으로 얻는다. 상점의 총기 공방에서 목표를 정하고 총을 만들자!</li>
+        <li>보스를 처음 잡으면 그 보스의 총을 받는다. 수배 보스도 가끔 나타난다</li>
         <li>리바이어던을 잡으면 새 지도가 열린다 (N 지도)</li>
       </ul>
       <button id="btnStart">시작</button>
@@ -185,6 +186,60 @@ const MUTS=[
  {k:'rage',name:'광폭',sc:1,st:1.4,val:2.2,pw:1.3,calm:.6,tint:'#ff4a3a',ic:'#ff4a3a'},
  {k:'iron',name:'무쇠',sc:1.1,st:2.6,val:2.8,spd:.8,tint:'#8a94a4',ic:'#c8d0dc'}
 ];
+/* 수배 보스 (메인 보스를 잡은 뒤 가끔 나타나는 선택 보스) */
+BOSSES.push(
+ {m:0,extra:1,name:'가시복어 대장',z:0,w:50,h:36,c:'#e0b030',b:'#fff3b0',spd:16,st:18,pw:1.2,val:500,calm:1.4,thr:1.1,shape:'puffer',boss:1},
+ {m:0,extra:1,name:'독침 쏠배감펭왕',z:1,w:62,h:30,c:'#b02a20',b:'#f3e3d6',stripes:1,spd:20,st:26,pw:1.6,val:1600,calm:1.2,thr:1.2,shape:'fish',boss:1,crown:1},
+ {m:0,extra:1,name:'대왕 백상아리',z:2,w:96,h:34,c:'#7d8794',b:'#e8eef4',spd:34,st:36,pw:2.4,val:8000,calm:1.0,thr:1.3,shape:'shark',boss:1},
+ {m:1,extra:1,name:'서리 대구 사령관',z:0,w:66,h:30,c:'#7a8ea8',b:'#e6edf3',spd:20,st:28,pw:1.5,val:2200,calm:1.3,thr:1.1,shape:'fish',boss:1,crown:1},
+ {m:1,extra:1,name:'빙하 복어 군주',z:1,w:56,h:40,c:'#cfeeff',b:'#ffffff',spd:16,st:36,pw:1.9,val:7000,calm:1.2,thr:1.2,shape:'puffer',boss:1},
+ {m:1,extra:1,name:'북극 대왕 상어',z:2,w:104,h:38,c:'#aebdd0',b:'#ffffff',spd:36,st:44,pw:3.0,val:30000,calm:.95,thr:1.3,shape:'shark',boss:1,glow:1}
+);
+/* 보스 순서 = 전리품 총 순서 (메인 6 → 수배 6) */
+BOSSES.forEach((b,i)=>{b.tg=i;});
+function gunDesc(g){
+  const a=[];
+  if(g.sell)a.push(`판매가 +${Math.round(g.sell*100)}%`);
+  if(g.whips)a.push(`채찍 +${g.whips}회`);
+  if(g.wb)a.push(`채찍당 배율 +${g.wb}`);
+  if(g.perf)a.push(`완벽 배율 +${g.perf}`);
+  if(g.pw)a.push('완벽 판정 확대');
+  if(g.tn)a.push(`장력 -${Math.round(g.tn*100)}%`);
+  if(g.boss)a.push(`보스 판매가 +${Math.round(g.boss*100)}%`);
+  return a.join(' · ');
+}
+/* 전리품 총: 제작 총의 1/3~1/2 수준 */
+const TROPHY=[
+ {name:'농어왕의 엽총',sell:.06},
+ {name:'뱀장어 전격총',sell:.04,tn:.06},
+ {name:'리바이어던 포',sell:.08,boss:.10},
+ {name:'서리 도미 소총',sell:.06},
+ {name:'가오리 쇠뇌',sell:.04,wb:.10},
+ {name:'심연 촉수총',sell:.10,perf:.20},
+ {name:'가시 연발총',sell:.05,whips:1},
+ {name:'독침 쇠뇌',sell:.04,tn:.08},
+ {name:'백상 사냥총',sell:.08,pw:20},
+ {name:'서리 지휘관 권총',sell:.05,wb:.10},
+ {name:'빙하 군주 산탄총',sell:.07,perf:.15},
+ {name:'북극 대왕 소총',sell:.10,boss:.08}
+];
+TROPHY.forEach((t,i)=>{t.k='t'+i;t.trophy=1;t.desc=gunDesc(t);});
+const ALLG=GUNS.concat(TROPHY);
+const PITY=25;
+const LOCKHINT=['','산호초를 열면 해금','심해를 열면 해금','첫 지도를 클리어하면 해금'];
+const CHEST={name:'난파선 보물상자',w:14,h:11,c:'#8a5428',b:'#c9a227',spd:6,st:1,pw:.1,val:40,calm:1,shape:'chest'};
+const CHALL=[
+ {id:'perfect',name:'완벽한 사슬꾼',desc:'완벽 트릭샷 15번',goal:15,rw:1},
+ {id:'whip3',name:'채찍 장인',desc:'채찍을 최대 횟수로 쳐서 팔기 20번',goal:20,rw:1},
+ {id:'tense',name:'아슬아슬한 줄타기',desc:'장력 85% 이상을 견디고 잡기 8번',goal:8,rw:1},
+ {id:'mut',name:'돌연변이 사냥꾼',desc:'돌연변이 물고기 5마리',goal:5,rw:2},
+ {id:'gold',name:'황금을 낚는 자',desc:'황금 물고기 1마리',goal:1,rw:3},
+ {id:'chest',name:'보물 탐험가',desc:'보물상자 5개',goal:5,rw:2},
+ {id:'boss',name:'보스 슬레이어',desc:'보스 3마리',goal:3,rw:2},
+ {id:'deep',name:'심해 어부',desc:'심해 구역에서 물고기 30마리',goal:30,rw:2},
+ {id:'ice',name:'얼음 낚시꾼',desc:'얼어붙은 만에서 물고기 60마리',goal:60,rw:3},
+ {id:'total',name:'베테랑',desc:'물고기 150마리',goal:150,rw:2}
+];
 const UPG=[
  {k:'len',name:'사슬 길이',desc:'더 깊은 곳까지 닿는다',max:4,cost:[40,150,400,900],eff:l=>`최대 수심 ${120+55*l-22}m`},
  {k:'str',name:'사슬 강도',desc:'장력이 천천히 찬다',max:6,cost:[30,90,220,500,1000,2000],eff:l=>`장력 증가 ${Math.round(100/(1+.28*l))}%`},
@@ -195,16 +250,31 @@ const UPG=[
 
 /* ---------- 상태 ---------- */
 const KEY='chainfish_save_v1';
-const MPROG=()=>({unlocked:1,bossDone:[false,false,false],catches:[0,0,0],ended:false});
+const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG()],
-  guns:[false,false,false,false],gun:-1,bp:[0,0,0,0],goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,
+  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,
   get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
+  get extraDone(){return this.mp[this.map].extra;},
   get catches(){return this.mp[this.map].catches;},
   get ended(){return this.mp[this.map].ended;},set ended(v){this.mp[this.map].ended=v;}};
 const ui={shop:false,intro:true,ending:false,maps:false,tab:0};
 const zname=z=>MAPS[S.map].zones[z];
-const gun=()=>S.gun>=0&&S.guns[S.gun]?GUNS[S.gun]:null;
+const gun=()=>S.gun>=0&&S.guns[S.gun]?ALLG[S.gun]:null;
+function gunOpen(k){
+  const p0=S.mp[0];
+  if(k===0)return true;
+  if(k===1)return p0.unlocked>=2||p0.ended;
+  if(k===2)return p0.unlocked>=3||p0.ended;
+  if(k===3)return p0.ended;
+  return false;
+}
+function targetGun(){
+  const ok=k=>k>=0&&k<GUNS.length&&!S.guns[k]&&S.bp[k]<GUNS[k].bp&&gunOpen(k);
+  if(ok(S.target))return S.target;
+  for(let k=0;k<GUNS.length;k++)if(ok(k))return k;
+  return -1;
+}
 const gv=k=>{const g=gun();return g&&g[k]!=null?g[k]:0;};
 const hk={st:'idle',x:ANCHOR.x,y:ANCHOR.y,vx:0,vy:0,fish:null,tension:0};
 const inp={down:false,pressed:false,lock:false,sx:ANCHOR.x+70,sy:WATER+30};
@@ -222,7 +292,7 @@ const luckMul=()=>1+.15*S.upg.luck+gv('sell');
 const maxWhips=()=>3+gv('whips');
 const limitY=()=>S.unlocked<2?BARRIERS[0]-3:S.unlocked<3?BARRIERS[1]-3:SEABED-4;
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
   if(!d||typeof d!=='object')return;
@@ -230,6 +300,7 @@ function loadProg(p,d){
   p.ended=!!d.ended;
   if(Array.isArray(d.bossDone))for(let i=0;i<3;i++)p.bossDone[i]=!!d.bossDone[i];
   if(Array.isArray(d.catches))for(let i=0;i<3;i++)p.catches[i]=Math.max(0,num(d.catches[i]));
+  if(Array.isArray(d.extra))for(let i=0;i<3;i++)p.extra[i]=!!d.extra[i];
 }
 function load(){
   try{
@@ -240,10 +311,13 @@ function load(){
     else loadProg(S.mp[0],d);
     S.map=clamp(Math.round(num(d.map)),0,MAPS.length-1);
     if(S.map>0&&!S.mp[0].ended)S.map=0;
-    if(Array.isArray(d.guns))for(let i=0;i<GUNS.length;i++)S.guns[i]=!!d.guns[i];
+    if(Array.isArray(d.guns))for(let i=0;i<ALLG.length;i++)S.guns[i]=!!d.guns[i];
+    S.pity=Math.max(0,Math.round(num(d.pity)));
+    S.target=Number.isInteger(d.target)?d.target:-1;
+    if(d.ch&&typeof d.ch==='object')for(const c of CHALL){S.ch[c.id]=Math.max(0,num(d.ch[c.id]));S.chDone[c.id]=!!(d.chDone&&d.chDone[c.id]);}
     if(Array.isArray(d.bp))for(let i=0;i<GUNS.length;i++)S.bp[i]=clamp(Math.round(num(d.bp[i])),0,GUNS[i].bp);
     S.gun=Math.round(num(d.gun));
-    if(!(S.gun>=0&&S.gun<GUNS.length&&S.guns[S.gun]))S.gun=-1;
+    if(!(S.gun>=0&&S.gun<ALLG.length&&S.guns[S.gun]))S.gun=-1;
     if(d.upg)for(const u of UPG)S.upg[u.k]=clamp(Math.round(num(d.upg[u.k])),0,u.max);
     return true;
   }catch(e){return false;}
@@ -327,10 +401,17 @@ function pickType(z){
 }
 function removeFish(f){const i=fishes.indexOf(f);if(i>=0)fishes.splice(i,1);}
 function initFish(){fishes.length=0;for(let z=0;z<S.unlocked;z++)for(let i=0;i<7;i++)fishes.push(makeFish(pickType(z),false));}
-function spawnBoss(z){
-  const def=BOSSES.find(b=>b.m===S.map&&b.z===z);if(!def)return;
-  const f=makeFish(def,true);f.y=(f.y0+f.y1)/2;fishes.push(f);
-  toast('⚠ 보스 출현! '+f.name,3200);sfx('boss');S.shake=8;
+function spawnBoss(z,extra){
+  const def=BOSSES.find(b=>b.m===S.map&&b.z===z&&!!b.extra===!!extra);if(!def)return;
+  const f=makeFish(def,true);f.extra=!!extra;f.y=(f.y0+f.y1)/2;fishes.push(f);
+  toast((extra?'⚠ 수배 보스 출현! ':'⚠ 보스 출현! ')+f.name,3200);sfx('boss');S.shake=8;
+}
+function spawnChest(){
+  const z=(Math.random()*S.unlocked)|0;
+  const val=Math.round(40*(1+z*2)*(1+S.map*3));
+  const f=makeFish(Object.assign({},CHEST,{z,m:S.map,val}),true,true);
+  f.chest=1;f.life=60;fishes.push(f);
+  toast('난파선 보물상자 발견! 갈고리로 건져 올려',3200);sfx('bp');
 }
 function spawnGold(){
   const z=(Math.random()*S.unlocked)|0,base=pickType(z),f=makeFish(base,true,true);
@@ -346,7 +427,11 @@ function updateFish(dt){
     f.cool=Math.max(0,f.cool-dt);
     let spd=f.spd*(f.cool>0?2.4:1);
     const dx=hk.x-f.x,dy=hk.y-f.y;
-    if(f.gold){
+    if(f.chest){
+      f.life-=dt;
+      if(f.life<=0){f.dead=1;toast('보물상자가 가라앉았다...',2000);continue;}
+      if(Math.random()<dt*3)addP({k:'spark',x:f.x+rnd(-f.w/2,f.w/2),y:f.y+rnd(-f.h/2,f.h/2),vx:0,vy:-12,life:.5,max:.5,col:'#9fe8ff',s:1});
+    }else if(f.gold){
       f.life-=dt;f.dashT=Math.max(0,(f.dashT||0)-dt);f.rollT=Math.max(0,(f.rollT||0)-dt);
       if(f.life<=0){f.dead=1;toast('황금 물고기가 사라졌다...',2000);continue;}
       if(f.dashT>0)spd*=2.2;
@@ -370,11 +455,17 @@ function updateFish(dt){
 function spawnLogic(dt){
   spawnT-=dt;if(spawnT>0)return;spawnT=1.1;
   if(!fishes.some(f=>f.gold)&&Math.random()<.005){spawnGold();return;}
+  if(!fishes.some(f=>f.chest)&&Math.random()<.008){spawnChest();return;}
   for(let z=0;z<S.unlocked;z++){
     if(!S.bossDone[z]&&S.catches[z]>=NEED&&!fishes.some(f=>f.boss&&f.z===z)){spawnBoss(z);return;}
   }
+  if(!fishes.some(f=>f.boss)){
+    for(let z=0;z<S.unlocked;z++){
+      if(S.bossDone[z]&&!S.extraDone[z]&&Math.random()<.012){spawnBoss(z,true);return;}
+    }
+  }
   for(let z=0;z<S.unlocked;z++){
-    const cnt=fishes.filter(f=>f.z===z&&!f.boss&&!f.gold&&f.st!=='air').length;
+    const cnt=fishes.filter(f=>f.z===z&&!f.boss&&!f.gold&&!f.chest&&f.st!=='air').length;
     if(cnt<7){fishes.push(makeFish(pickType(z),true));return;}
   }
 }
@@ -410,6 +501,7 @@ function hookFish(f){
   if(f.boss)toast('보스가 걸렸다! '+f.name,2400);
   else if(f.gold)toast('황금 물고기가 걸렸다!!',2000);
   else if(f.mut)toast('돌연변이! '+f.name,1800);
+  else if(f.chest){f.st='reel';hk.st='reel';toast('보물상자를 건졌다!',1800);}
 }
 function snap(f){
   f.st='swim';f.cool=2.2;f.stam=f.maxSt;f.dir=f.x<W/2?-1:1;
@@ -446,6 +538,7 @@ function fight(dt,hold){
     }
   }
   hk.tension=clamp(hk.tension,0,100);
+  f.maxTn=Math.max(f.maxTn||0,hk.tension);
   f.x=clamp(f.x,12,W-12);f.y=clamp(f.y,WATER+8,limitY()-4);
   const dx=f.x-ANCHOR.x,dy=f.y-ANCHOR.y,d=Math.hypot(dx,dy),L=chainLen();
   if(d>L){f.x=ANCHOR.x+dx/d*L;f.y=ANCHOR.y+dy/d*L;}
@@ -485,7 +578,7 @@ function whip(f){
   spark(f.x,f.y,perfect?16:9,perfect?'#ffe27a':'#ffffff');
   floatTxt(f.x,f.y-8,'x'+(1+f.bonus).toFixed(1),perfect?'#ffe27a':'#ffffff');
   sfx('whip',f.whips);S.shake=Math.max(S.shake,2);
-  if(perfect)toast('완벽한 트릭샷!',900);
+  if(perfect){toast('완벽한 트릭샷!',900);chEvt('perfect');}
 }
 function airFish(dt){
   const f=hk.fish;
@@ -494,40 +587,74 @@ function airFish(dt){
   if(inp.pressed&&f.whips<maxWhips())whip(f);
   if(f.vy>0&&f.y>=DECK_Y)land(f);
 }
-function dropBp(f){
-  const special=f.boss||f.gold;
-  const chance=special?1:(f.mut?0.30:0.10);
-  if(Math.random()>=chance)return;
-  const cand=[];
-  for(let k=0;k<GUNS.length;k++){
-    if(S.guns[k]||S.bp[k]>=GUNS[k].bp)continue;
-    if(k<=f.z+S.map+(special?1:0))cand.push(k);
+/* 설계도 조각은 '목표'로 정한 총에 쌓인다. 목표가 없으면 첫 번째 미완성 총 */
+function addPieces(n){
+  const got={};let any=0;
+  for(let i=0;i<n;i++){
+    const k=targetGun();if(k<0)break;
+    S.bp[k]++;got[k]=(got[k]||0)+1;any++;
   }
-  if(!cand.length)return;
-  const pieces=f.boss?2:1;
-  for(let i=0;i<pieces;i++){
-    const open=cand.filter(k=>S.bp[k]<GUNS[k].bp);if(!open.length)break;
-    const k=open[(Math.random()*open.length)|0];S.bp[k]++;
-    toast(`설계도 조각: ${GUNS[k].name} (${S.bp[k]}/${GUNS[k].bp})`,2600);
-    if(S.bp[k]>=GUNS[k].bp)toast(`${GUNS[k].name} 설계도 완성! 상점에서 제작하자`,3200);
+  for(const k in got){
+    const g=GUNS[k];
+    toast(`설계도 조각 +${got[k]}: ${g.name} (${S.bp[k]}/${g.bp})`,2600);
+    if(S.bp[k]>=g.bp)toast(`${g.name} 설계도 완성! 총기 공방에서 제작하자`,3200);
   }
-  sfx('bp');
+  const rest=n-any;
+  if(rest>0){const v=rest*200*(1+S.map*3);S.gold+=v;toast(`남는 설계도 조각 → +${v} G`,2400);}
+  S.pity=0;
+  if(any)sfx('bp');
+}
+function chEvt(id,n){
+  const c=CHALL.find(x=>x.id===id);if(!c||S.chDone[id])return;
+  S.ch[id]=Math.min(c.goal,(S.ch[id]||0)+(n||1));
+  if(S.ch[id]>=c.goal){
+    S.chDone[id]=true;
+    toast(`도전 과제 완료: ${c.name}`,3000);sfx('unlock');
+    addPieces(c.rw);
+  }
+}
+function openChest(f){
+  const n=1+(f.whips>=2?1:0);
+  spark(f.x,DECK_Y-6,24,'#ffe27a');coins(f.x,DECK_Y,14);
+  toast(n>1?'상자 열림! 채찍 보너스로 조각 +1':'보물상자를 열었다!',2400);
+  addPieces(n);chEvt('chest');
+}
+function giveTrophy(tg){
+  if(!(tg>=0))return;
+  const idx=GUNS.length+tg;
+  if(S.guns[idx])return;
+  S.guns[idx]=true;
+  toast(`전리품 획득: ${ALLG[idx].name}`,3600);sfx('craft');
+  if(S.gun<0)S.gun=idx;
 }
 function land(f){
   const val=Math.round(f.val*luckMul()*(1+f.bonus)*(f.boss?1+gv('boss'):1));
-  S.gold+=val;S.total++;if(!f.boss)S.catches[f.z]++;
+  S.gold+=val;S.total++;if(!f.boss&&!f.chest)S.catches[f.z]++;
   if(f.mut)S.mutCaught++;
   floatTxt(BOAT_X,DECK_Y-14,'+'+val,f.gold?'#ffe27a':'#ffd23f');
   coins(f.x,DECK_Y,Math.min(18,4+Math.floor(val/25)));
   if(f.gold){S.goldCaught++;coins(f.x,DECK_Y,18);coins(f.x,DECK_Y,18);spark(f.x,DECK_Y-6,30,'#ffe27a');S.shake=Math.max(S.shake,6);sfx('gold');toast(`황금 물고기 획득! +${val} G`,3200);}
   else sfx('sell');
-  dropBp(f);
-  const boss=f.boss,z=f.z;
+  const boss=f.boss,z=f.z,extra=!!f.extra,tg=f.d?f.d.tg:-1;
   removeFish(f);hk.st='idle';hk.fish=null;whipT=0;hk.x=ANCHOR.x;hk.y=ANCHOR.y;
-  if(boss)bossDown(z);
+  if(f.chest)openChest(f);
+  else{
+    if(boss||f.gold)addPieces(1);
+    else{S.pity++;if(S.pity>=PITY||Math.random()<(f.mut?0.20:0.05))addPieces(1);}
+    chEvt('total');
+    if(f.mut)chEvt('mut');
+    if(f.gold)chEvt('gold');
+    if(boss)chEvt('boss');
+    if(z===2)chEvt('deep');
+    if(S.map===1)chEvt('ice');
+    if(f.whips>=maxWhips())chEvt('whip3');
+    if((f.maxTn||0)>=85)chEvt('tense');
+  }
+  if(boss){giveTrophy(tg);bossDown(z,extra);}
   save();
 }
-function bossDown(z){
+function bossDown(z,extra){
+  if(extra){S.extraDone[z]=true;S.shake=10;toast('수배 보스 격파!',2600);sfx('unlock');return;}
   S.bossDone[z]=true;S.shake=10;
   if(z<2){
     S.unlocked=Math.max(S.unlocked,z+2);
@@ -762,7 +889,14 @@ function drawFish(f){
     ctx.globalAlpha=.34+.16*Math.sin(S.t*8+f.seed);ctx.fillStyle='#ffe27a';ctx.fillRect(-hw-3,-hh-3,w+6,h+6);ctx.globalAlpha=1;
   }
   if(f.st==='hooked'&&f.phase==='warn'&&((S.t*14|0)%2))body='#ff4a4a';
-  if(f.shape==='eel'){
+  if(f.shape==='chest'){
+    ctx.fillStyle='#5a3418';ctx.fillRect(-7,-5,14,10);
+    ctx.fillStyle='#8a5428';ctx.fillRect(-6,-4,12,8);
+    ctx.fillStyle='#b4763a';ctx.fillRect(-6,-4,12,2);
+    ctx.fillStyle='#c9a227';ctx.fillRect(-7,-1,14,1);ctx.fillRect(-1,-2,3,4);
+    ctx.fillStyle='#ffe27a';ctx.fillRect(0,-1,1,2);
+    if(((S.t*4+f.seed)|0)%3===0){ctx.fillStyle='#ffffff';ctx.fillRect(5,-7,1,1);ctx.fillRect(-6,-6,1,1);}
+  }else if(f.shape==='eel'){
     const n=Math.round(w/3);
     for(let i=0;i<n;i++){
       const px=hw-i*3,py=Math.round(Math.sin(S.t*6+i*.5+f.seed)*3);
@@ -800,7 +934,7 @@ function drawFish(f){
     if(f.d.crown){const cx=Math.round(hw*.15);R(cx,-hh-4,8,2,'#ffd23f');R(cx,-hh-6,2,2,'#ffd23f');R(cx+3,-hh-6,2,2,'#ffd23f');R(cx+6,-hh-6,2,2,'#ffd23f');}
     if(f.d.glow){for(let i=0;i<5;i++)R(Math.round(-hw*.6+i*hw*.25),Math.round(Math.sin(i*2)*hh*.4),1,1,'#7ffff0');}
   }
-  const ic=f.gold?'#ffe27a':(f.mut?f.mut.ic:null);
+  const ic=f.gold?'#ffe27a':(f.mut?f.mut.ic:(f.chest?'#9fe8ff':null));
   if(ic&&f.st!=='air'){
     ctx.restore();ctx.save();ctx.translate(Math.round(f.x),Math.round(f.y-hh-5));
     rect(-1,-1,3,3,ic);rect(0,-2,1,5,ic);rect(-2,0,5,1,ic);
@@ -901,8 +1035,8 @@ function updateHud(){
   else if(fishes.some(f=>f.boss))b='⚠ 보스 출현!';
   else b=`${zname(front)} 보스까지 ${Math.min(NEED,S.catches[front])}/${NEED}`;
   setText('boss',el.boss,b);
-  const g=gun(),pend=GUNS.map((x,k)=>(!S.guns[k]&&S.bp[k]>0)?`${x.name} ${S.bp[k]}/${x.bp}`:'').filter(Boolean);
-  setText('gear',el.gear,`${g?'총: '+g.name:'총: 없음'}${pend.length?' · 설계도 '+pend.join(', '):''} · 황금 ${S.goldCaught}`);
+  const g=gun(),tk=targetGun();
+  setText('gear',el.gear,`${g?'총: '+g.name:'총: 없음'}${tk>=0?` · 설계도 ${GUNS[tk].name} ${S.bp[tk]}/${GUNS[tk].bp}`:''} · 황금 ${S.goldCaught}`);
   const fighting=hk.st==='hooked'||hk.st==='reel';
   el.fight.style.display=fighting?'block':'none';
   if(fighting&&hk.fish){
@@ -917,19 +1051,39 @@ function updateHud(){
 }
 function renderShop(){
   let h=`<h2>상점 <span style="font-size:.8em">${S.gold} G</span></h2>`;
-  h+=`<div class="tabs"><button data-t="0" class="${ui.tab===0?'on':''}">강화</button><button data-t="1" class="${ui.tab===1?'on':''}">총기 공방</button></div>`;
+  const tabs=['강화','총기 공방','전리품','도전'];
+  h+=`<div class="tabs">${tabs.map((n,i)=>`<button data-t="${i}" class="${ui.tab===i?'on':''}">${n}</button>`).join('')}</div>`;
   if(ui.tab===0){
     for(const u of UPG){
       const lv=S.upg[u.k],maxed=lv>=u.max,cost=u.cost[lv];
       h+=`<div class="row"><div><b>${u.name}</b> <i>Lv ${lv}/${u.max}</i><br><small>${u.desc} · ${u.eff(lv)}${maxed?'':' → '+u.eff(lv+1)}</small></div><button data-k="${u.k}" ${maxed||S.gold<cost?'disabled':''}>${maxed?'MAX':cost+' G'}</button></div>`;
     }
     h+=`<div class="gamble">도박 (성공 45%, 두 배): <button data-b="10">10</button><button data-b="50">50</button><button data-b="100">100</button><button data-b="all">올인</button></div>`;
-  }else{
-    h+=`<small>설계도 조각은 물고기를 잡을 때 가끔 나온다. 돌연변이·황금 물고기·보스에게서 더 잘 나온다. 장착한 총은 공중에서 탭할 때마다 발사된다.</small>`;
+  }else if(ui.tab===1){
+    h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.</small>`;
+    const tg=targetGun();
     GUNS.forEach((g,k)=>{
-      const have=S.bp[k],owned=S.guns[k],eq=S.gun===k;
-      const btn=owned?`<button data-eq="${k}">${eq?'해제':'장착'}</button>`:`<button data-craft="${k}" ${have<g.bp||S.gold<g.cost?'disabled':''}>제작 ${g.cost} G</button>`;
-      h+=`<div class="row"><div><b>${g.name}</b> ${owned?`<i class="owned">${eq?'장착 중':'보유'}</i>`:`<i class="bp">설계도 ${have}/${g.bp}</i>`}<br><small>${g.desc}</small></div>${btn}</div>`;
+      const have=S.bp[k],owned=S.guns[k],eq=S.gun===k,open=gunOpen(k);
+      let btn;
+      if(owned)btn=`<button data-eq="${k}">${eq?'해제':'장착'}</button>`;
+      else if(!open)btn=`<button disabled>잠김</button>`;
+      else btn=`<div class="btns"><button data-tg="${k}" class="${tg===k?'on':''}" ${have>=g.bp?'disabled':''}>${tg===k?'★ 목표':'목표'}</button><button data-craft="${k}" ${have<g.bp||S.gold<g.cost?'disabled':''}>제작 ${g.cost} G</button></div>`;
+      const tag=owned?`<i class="owned">${eq?'장착 중':'보유'}</i>`:(open?`<i class="bp">설계도 ${have}/${g.bp}</i>`:`<i class="lock">${LOCKHINT[k]}</i>`);
+      h+=`<div class="row"><div><b>${g.name}</b> ${tag}<br><small>${g.desc}</small></div>${btn}</div>`;
+    });
+  }else if(ui.tab===2){
+    h+=`<small>보스를 처음 쓰러뜨리면 그 보스의 총을 받는다. 제작하는 총보다 약하지만 바로 쓸 수 있다. 수배 보스는 구역의 보스를 잡은 뒤 가끔 나타난다.</small>`;
+    TROPHY.forEach((t,i)=>{
+      const idx=GUNS.length+i,owned=S.guns[idx],eq=S.gun===idx,bs=BOSSES[i];
+      const tag=owned?`<i class="owned">${eq?'장착 중':'보유'}</i>`:'';
+      const sub=owned?t.desc:`처치: ${bs.name}${bs.extra?' (수배)':''} · ${MAPS[bs.m].name}`;
+      h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<button data-eq="${idx}">${eq?'해제':'장착'}</button>`:''}</div>`;
+    });
+  }else{
+    h+=`<small>달성하면 설계도 조각이 목표 총에 자동으로 쌓인다.</small>`;
+    CHALL.forEach(c=>{
+      const n=S.ch[c.id]||0,done=!!S.chDone[c.id];
+      h+=`<div class="row"><div><b>${c.name}</b> ${done?'<i class="owned">완료</i>':`<i class="bp">${n}/${c.goal}</i>`}<br><small>${c.desc} · 보상 조각 ${c.rw}개</small></div></div>`;
     });
   }
   h+=`<div class="foot"><button id="shopClose">닫기 (S)</button></div>`;
@@ -978,6 +1132,11 @@ el.shopBox.addEventListener('click',e=>{
   if(b.dataset.eq!==undefined){
     const k=parseInt(b.dataset.eq,10);
     if(S.guns[k]){S.gun=S.gun===k?-1:k;sfx('bp');save();renderShop();}
+    return;
+  }
+  if(b.dataset.tg!==undefined){
+    const k=parseInt(b.dataset.tg,10);
+    if(k>=0&&k<GUNS.length&&gunOpen(k)&&!S.guns[k]){S.target=k;sfx('bp');save();renderShop();}
     return;
   }
   if(b.dataset.craft!==undefined){
@@ -1050,7 +1209,7 @@ function frame(ts){
 load();initFish();fit();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,dropBp,gun};
+window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips};
 requestAnimationFrame(frame);
 })();
 </script>
