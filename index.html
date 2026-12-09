@@ -312,7 +312,7 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},
+  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},cores:0,coreFail:0,
   get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
@@ -359,7 +359,7 @@ const DAY=300;
 function dark(){const c=(S.t/DAY)%1,k=.5-.5*Math.cos(c*6.2832);return clamp((k-.6)*3.5,0,1);}
 let shotCd=0;
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
   if(!d||typeof d!=='object')return;
@@ -391,10 +391,11 @@ function load(){
     if(d.mutSeen&&typeof d.mutSeen==='object')for(const m of MUTS)S.mutSeen[m.k]=!!d.mutSeen[m.k];
     if(d.rec&&typeof d.rec==='object')for(const k of Object.keys(S.rec))S.rec[k]=Math.max(0,num(d.rec[k]));
     if(Array.isArray(d.quests))S.quests=d.quests.slice(0,3).filter(q=>q&&QTYPES.includes(q.t)).map(q=>({t:q.t,sp:typeof q.sp==='string'?q.sp:'',goal:Math.max(1,num(q.goal)),p:Math.max(0,num(q.p)),gold:Math.max(0,num(q.gold)),pc:clamp(num(q.pc),0,1)}));
+    S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
     if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
       S.farm.pens=clamp(Math.round(num(d.farm.pens))||2,2,6);
-      if(Array.isArray(d.farm.list))for(let i=0;i<6;i++){const p=d.farm.list[i];S.farm.list[i]=(p&&spInfo(p.sp)&&num(p.T)>0)?{sp:p.sp,t0:num(p.t0),T:num(p.T),feeds:clamp(Math.round(num(p.feeds)),0,3)}:null;}
+      if(Array.isArray(d.farm.list))for(let i=0;i<6;i++){const p=d.farm.list[i];S.farm.list[i]=(p&&spInfo(p.sp)&&num(p.T)>0)?{sp:p.sp,t0:num(p.t0),T:num(p.T),feeds:clamp(Math.round(num(p.feeds)),0,3),mut:MUTS.some(m=>m.k===p.mut)?p.mut:null}:null;}
     }
     return true;
   }catch(e){return false;}
@@ -762,11 +763,29 @@ const harvVal=t=>Math.round(t.val*1.3*luckMul());
 const PEN_COST=[500,1500,4000,9000];
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 const penLeft=p=>p.T-(Date.now()-p.t0)/1000;
+/* 돌연변이 코어: 양식 중인 물고기에 주입. 확률형이며 실패하면 코어가 사라지고, 연속 실패할수록 확률이 오른다(10연패 시 확정) */
+const coreRate=()=>S.coreFail>=10?1:Math.min(1,.25+.05*S.coreFail);
+function giveCore(n,why){
+  S.cores+=n;toast(`돌연변이 코어 +${n} (${why}) · 보유 ${S.cores}`,2600);sfx('bp');
+}
+function useCore(i){
+  const p=S.farm.list[i];
+  if(!p||i>=S.farm.pens||p.mut||penLeft(p)<=0||S.cores<1)return 0;
+  S.cores--;S.rec.coreUsed++;
+  if(Math.random()<coreRate()){
+    const m=MUTS[(Math.random()*MUTS.length)|0];
+    p.mut=m.k;S.coreFail=0;S.mutSeen[m.k]=true;
+    toast(`코어 성공! ${p.sp}이(가) ${m.name} 돌연변이가 됐다`,3000);sfx('gold');return 1;
+  }
+  S.coreFail++;toast(`코어 실패... 코어가 사라졌다 (연속 실패 ${S.coreFail})`,2400);sfx('snap');return -1;
+}
 function harvest(i){
   const p=S.farm.list[i];if(!p||i>=S.farm.pens||penLeft(p)>0)return false;
   const t=spInfo(p.sp);if(!t){S.farm.list[i]=null;return false;}
   let v=harvVal(t),tag='';
-  if(Math.random()<.01){v*=8;tag='황금 ';}
+  const pm=p.mut?MUTS.find(m=>m.k===p.mut):null;
+  if(pm){v=Math.round(v*pm.val);tag=pm.name+' ';}
+  else if(Math.random()<.01){v*=8;tag='황금 ';}
   else if(Math.random()<.08){const m=MUTS[(Math.random()*MUTS.length)|0];v=Math.round(v*m.val);tag=m.name+' ';S.mutSeen[m.k]=true;}
   v=Math.round(v);S.gold+=v;S.farm.list[i]=null;
   S.rec.harvest++;S.rec.best=Math.max(S.rec.best,v);
@@ -957,6 +976,7 @@ function openChest(f){
   spark(f.x,DECK_Y-6,24,'#ffe27a');coins(f.x,DECK_Y,14);
   toast(n>1?'상자 열림! 채찍 보너스로 조각 +1':'보물상자를 열었다!',2400);
   addPieces(n);chEvt('chest');
+  if(Math.random()<.6)giveCore(1,'난파선');
 }
 function giveTrophy(tg){
   if(!(tg>=0))return;
@@ -999,7 +1019,8 @@ function land(f){
     if((f.maxTn||0)>=85)chEvt('tense');
   }
   qEvt('earn',null,val);
-  if(boss){giveTrophy(tg);bossDown(z,extra);}
+  if(boss){giveTrophy(tg);giveCore(extra?2:1,'보스');bossDown(z,extra);}
+  else if(f.mut&&Math.random()<.08)giveCore(1,'돌연변이');
   save();
 }
 function bossDown(z,extra){
@@ -1383,6 +1404,7 @@ function drawPens(){
       for(let k=0;k<n;k++){
         const fx=x+2+Math.round(4+3.5*Math.sin(S.t*1.3+k*2+i)),fy=WATER+2+((k*2+i)%4);
         rect(fx,fy,3,2,info?info.c:'#fff');rect(fx+1,fy,1,1,info?info.b:'#fff');
+        if(p.mut&&((S.t*4+k)|0)%2){const pm=MUTS.find(m=>m.k===p.mut);rect(fx+1,fy-2,1,1,pm?pm.ic:'#fff');}
       }
       if(st===2&&((S.t*3|0)%2)){rect(x+5,WATER-10,2,4,'#ffe27a');rect(x+5,WATER-5,2,1,'#ffe27a');}
     }
@@ -1608,6 +1630,7 @@ const farmSig=()=>S.farm.list.map((p,i)=>i<S.farm.pens&&p?(penLeft(p)<=0?'r':'g'
 function renderFarm(){
   const F=S.farm,known=TYPES.filter(t=>S.cx[t.name]);
   let h=`<h2>양식장 <span style="font-size:.8em">${S.gold} G</span></h2>`;
+  h+=`<div class="row"><div><b>돌연변이 코어 ${S.cores}개</b><br><small>양식 중인 물고기에 주입하면 돌연변이로 자란다 (수확가 2.2~3배). 성공 확률 ${Math.round(coreRate()*100)}% (연속 실패 ${S.coreFail}/10, 10연패 시 확정) · 실패하면 코어 소멸. 난파선·보스·돌연변이 낚시로 얻는다.</small></div></div>`;
   h+=`<small>도감에 등록된 물고기만 입식할 수 있다. 시간이 지나면 자라고, 사료를 주면 빨라진다(최대 3번). 창을 닫아도, 게임을 꺼도 계속 자란다. 수확하면 판매가의 약 1.3배!</small>`;
   for(let i=0;i<F.pens;i++){
     const p=F.list[i];
@@ -1617,8 +1640,9 @@ function renderFarm(){
       if(!known.length&&i===0)h+=`<small class="lock">아직 도감에 등록된 물고기가 없다. 먼저 낚아 보자!</small>`;
     }else{
       const t=spInfo(p.sp),left=penLeft(p),ready=left<=0,pct=Math.max(0,Math.min(100,Math.round((1-left/p.T)*100)));
-      if(ready)h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b> <i class="owned">수확 가능!</i><br><small>예상 수확 ≈ ${harvVal(t)} G</small></div><button data-harv="${i}">수확</button></div>`;
-      else h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b> <i class="bp">성장 ${pct}% · <span data-tm="${i}">${fmtT(left)}</span></i><br><small>사료 ${p.feeds}/3 · 수확 ≈ ${harvVal(t)} G</small><div class="pbar"><i style="width:${pct}%"></i></div></div><button data-feed="${i}" ${p.feeds>=3||S.gold<feedCost(t)?'disabled':''}>사료 ${feedCost(t)} G</button></div>`;
+      const pm=p.mut?MUTS.find(m=>m.k===p.mut):null,mtag=pm?` <i class="bp">[${pm.name}]</i>`:'',ev2=Math.round(harvVal(t)*(pm?pm.val:1));
+      if(ready)h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="owned">수확 가능!</i><br><small>예상 수확 ≈ ${ev2} G</small></div><button data-harv="${i}">수확</button></div>`;
+      else h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="bp">성장 ${pct}% · <span data-tm="${i}">${fmtT(left)}</span></i><br><small>사료 ${p.feeds}/3 · 수확 ≈ ${ev2} G</small><div class="pbar"><i style="width:${pct}%"></i></div></div><div class="btns"><button data-core="${i}" ${p.mut||S.cores<1?'disabled':''}>${p.mut?'변이 완료':'코어 주입 '+Math.round(coreRate()*100)+'%'}</button><button data-feed="${i}" ${p.feeds>=3||S.gold<feedCost(t)?'disabled':''}>사료 ${feedCost(t)} G</button></div></div>`;
     }
   }
   if(F.pens<6)h+=`<div class="row"><div><b>가두리 확장</b><br><small>${F.pens+1}번째 가두리 추가</small></div><button data-exp="1" ${S.gold<PEN_COST[F.pens-2]?'disabled':''}>${PEN_COST[F.pens-2]} G</button></div>`;
@@ -1654,7 +1678,7 @@ function renderJournal(){
     h+=`<div style="text-align:left"><b>돌연변이</b></div><div class="cxg">`+MUTS.map(m=>`<span class="cxi ${S.mutSeen[m.k]?'on':''}">${S.mutSeen[m.k]?m.name:'???'}</span>`).join('')+`</div>`;
   }else{
     const m=Math.floor(S.playtime/60),r=S.rec,tc=S.guns.slice(GUNS.length).filter(Boolean).length;
-    const rows=[['플레이 시간',`${Math.floor(m/60)}시간 ${m%60}분`],['낚은 물고기',S.total+'마리'],['황금 물고기',S.goldCaught+'마리'],['돌연변이',S.mutCaught+'마리'],['최고 판매가',r.best+' G'],['최대 콤보',r.combo+'연속'],['격추한 갈매기',r.gull+'마리'],['양식 수확',r.harvest+'번'],['완료한 퀘스트',r.qdone+'개'],['전리품 총',tc+'/'+TROPHY.length]];
+    const rows=[['플레이 시간',`${Math.floor(m/60)}시간 ${m%60}분`],['낚은 물고기',S.total+'마리'],['황금 물고기',S.goldCaught+'마리'],['돌연변이',S.mutCaught+'마리'],['최고 판매가',r.best+' G'],['최대 콤보',r.combo+'연속'],['격추한 갈매기',r.gull+'마리'],['양식 수확',r.harvest+'번'],['코어 사용',r.coreUsed+'번'],['완료한 퀘스트',r.qdone+'개'],['전리품 총',tc+'/'+TROPHY.length]];
     h+=rows.map(([a,b])=>`<div class="row"><span>${a}</span><b>${b}</b></div>`).join('');
   }
   h+=`<div class="foot"><button id="jClose">닫기 (J)</button></div>`;
@@ -1690,7 +1714,7 @@ el.farmBox.addEventListener('click',e=>{
   if(d.sp!==undefined){
     const t=spInfo(d.sp),i=ui.pick;
     if(t&&S.cx[t.name]&&i>=0&&i<F.pens&&!F.list[i]&&S.gold>=fingerCost(t)){
-      S.gold-=fingerCost(t);F.list[i]={sp:t.name,t0:Date.now(),T:growT(t),feeds:0};ui.pick=-1;sfx('bp');save();renderFarm();
+      S.gold-=fingerCost(t);F.list[i]={sp:t.name,t0:Date.now(),T:growT(t),feeds:0,mut:null};ui.pick=-1;sfx('bp');save();renderFarm();
     }
     return;
   }
@@ -1699,6 +1723,7 @@ el.farmBox.addEventListener('click',e=>{
     if(p&&t&&p.feeds<3&&penLeft(p)>0&&S.gold>=feedCost(t)){S.gold-=feedCost(t);p.feeds++;p.t0-=p.T*150;sfx('sell');save();renderFarm();}
     return;
   }
+  if(d.core!==undefined){if(useCore(parseInt(d.core,10)))save();renderFarm();return;}
   if(d.harv!==undefined){if(harvest(parseInt(d.harv,10)))renderFarm();return;}
   if(d.exp){
     const c=PEN_COST[F.pens-2];
@@ -1800,7 +1825,7 @@ function frame(ts){
 load();fillQuests();initFish();fit();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
