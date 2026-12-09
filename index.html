@@ -59,6 +59,8 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
 .lock{color:#8a94a8}
 .btns{display:flex;gap:.3em}
 #hudR{flex-wrap:wrap;justify-content:flex-end;width:19em}
+#tunnel{left:.8em;top:8.4em;display:none;flex-direction:column;gap:.3em;pointer-events:auto;align-items:stretch}
+#tunnel small{color:#bfe6ff}
 #cutin{position:absolute;left:0;right:0;top:33%;height:3.6em;display:none;flex-direction:column;align-items:center;justify-content:center;
   background:linear-gradient(90deg,transparent,rgba(130,10,10,.9) 14%,rgba(130,10,10,.9) 86%,transparent);pointer-events:none;z-index:4;text-align:center}
 #cutin.on{display:flex;animation:cut 2.2s forwards}
@@ -107,6 +109,7 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
     </div>
 
     <div id="toasts"></div>
+    <div id="tunnel" class="panel"></div>
     <div id="cutin"><b id="cutName"></b><small id="cutSub"></small></div>
     <div id="quip" class="panel"></div>
     <div id="hint" class="panel" style="background:none;border:none;box-shadow:none"></div>
@@ -312,7 +315,7 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},cores:0,coreFail:0,
+  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnel:false,cores:0,coreFail:0,
   get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
@@ -338,7 +341,7 @@ function targetGun(){
   return -1;
 }
 const gv=k=>{const g=gun();return g&&g[k]!=null?g[k]:0;};
-const hk={st:'idle',x:ANCHOR.x,y:ANCHOR.y,vx:0,vy:0,fish:null,tension:0,stun:0};
+const hk={st:'idle',x:ANCHOR.x,y:ANCHOR.y,vx:0,vy:0,fish:null,tension:0,stun:0,dive:null};
 const inp={down:false,pressed:false,lock:false,sx:ANCHOR.x+70,sy:WATER+30};
 const cam={y:0};
 const fishes=[],parts=[],floats=[];
@@ -346,7 +349,8 @@ let whipT=0,spawnT=0,lastBarrierToast=-99,lastZone=0;
 
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const chainLen=()=>120+55*S.upg.len;
+const TUNNEL=100000;
+const chainLen=()=>S.tunnel?Math.max(120+55*S.upg.len,480):120+55*S.upg.len;
 const strMul=()=>1+.28*S.upg.str;
 const reelPow=()=>1+.3*S.upg.reel;
 const hookR=()=>5+1.6*S.upg.hook;
@@ -359,7 +363,7 @@ const DAY=300;
 function dark(){const c=(S.t/DAY)%1,k=.5-.5*Math.cos(c*6.2832);return clamp((k-.6)*3.5,0,1);}
 let shotCd=0;
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,tunnel:S.tunnel,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
   if(!d||typeof d!=='object')return;
@@ -391,7 +395,7 @@ function load(){
     if(d.mutSeen&&typeof d.mutSeen==='object')for(const m of MUTS)S.mutSeen[m.k]=!!d.mutSeen[m.k];
     if(d.rec&&typeof d.rec==='object')for(const k of Object.keys(S.rec))S.rec[k]=Math.max(0,num(d.rec[k]));
     if(Array.isArray(d.quests))S.quests=d.quests.slice(0,3).filter(q=>q&&QTYPES.includes(q.t)).map(q=>({t:q.t,sp:typeof q.sp==='string'?q.sp:'',goal:Math.max(1,num(q.goal)),p:Math.max(0,num(q.p)),gold:Math.max(0,num(q.gold)),pc:clamp(num(q.pc),0,1)}));
-    S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
+    S.tunnel=!!d.tunnel;S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
     if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
       S.farm.pens=clamp(Math.round(num(d.farm.pens))||2,2,6);
@@ -803,6 +807,11 @@ function cast(){
   const sp=Math.hypot(vx,vy),MAX=300;if(sp>MAX){vx*=MAX/sp;vy*=MAX/sp;}
   hk.st='fly';hk.x=ANCHOR.x;hk.y=ANCHOR.y;hk.vx=vx;hk.vy=vy;inp.lock=true;sfx('cast');
 }
+function startDive(z){
+  if(!S.tunnel||hk.st!=='sink'||!(z>=0&&z<S.unlocked))return;
+  hk.dive=WATER+(ZONES[z].a+ZONES[z].b)/2;hk.stun=0;sfx('cast');
+  toast(`터널 이동 → ${z+1}층 ${zname(z)}`,1400);
+}
 function constrainHook(h){
   const L=chainLen();const dx=h.x-ANCHOR.x,dy=h.y-ANCHOR.y,d=Math.hypot(dx,dy);
   if(d>L){h.x=ANCHOR.x+dx/d*L;h.y=ANCHOR.y+dy/d*L;}
@@ -1067,16 +1076,22 @@ function updateHook(dt){
       const stn=h.stun>0,hd=hold&&!stn;
       if(!stn)h.vx+=(inp.sx-h.x)*2.4*dt;
       if(ev.storm>0)h.vx+=Math.sin(S.t*1.7)*34*dt;
-      h.vx*=Math.pow(.15,dt);h.vx=clamp(h.vx,-48,48);
+      h.vx*=Math.pow(.15,dt);h.vx=clamp(h.vx,S.tunnel?-90:-48,S.tunnel?90:48);
+      if(hd)h.dive=null;
+      if(h.dive!=null){
+        const dir=Math.sign(h.dive-h.y)||1;h.y+=dir*260*dt;h.vy=0;
+        if(Math.random()<dt*30)bubble(h.x,h.y);
+        if(dir*(h.dive-h.y)<=0){h.y=h.dive;h.dive=null;h.vy=42;}
+      }
       if(hd){
         const dx=ANCHOR.x-h.x,dy=ANCHOR.y-h.y,d=Math.hypot(dx,dy)||1;
         h.x+=dx/d*110*dt;h.y+=dy/d*110*dt;
         if(d<10){h.st='idle';h.x=ANCHOR.x;h.y=ANCHOR.y;}
-      }else{h.vy+=(42-h.vy)*2*dt;h.x+=h.vx*dt;h.y+=h.vy*dt;}
+      }else{h.x+=h.vx*dt;if(h.dive==null){h.vy+=(42-h.vy)*2*dt;h.y+=h.vy*dt;}}
       if(h.st==='sink'){
         constrainHook(h);
         if(h.y>WATER+3&&Math.random()<dt*6)bubble(h.x,h.y);
-        checkHit();checkObs();
+        checkHit();if(h.dive==null)checkObs();
       }
       break;}
     case'hooked':fight(dt,hold);break;
@@ -1551,6 +1566,11 @@ function updateHud(){
     setText('tnote',el.tnote,hk.tension>75?'위험!':'');
   }
   setText('hint',el.hint,hintText());
+  const tv=S.tunnel&&hk.st==='sink'?S.unlocked:0,tkey=tv+':'+S.map;
+  if(cache.tkey!==tkey){
+    cache.tkey=tkey;const tn=$('tunnel');tn.style.display=tv?'flex':'none';
+    tn.innerHTML=tv?`<small>터널 (1~${tv}키)</small>`+Array.from({length:tv},(_,z)=>`<button data-z="${z}">${z+1}층 ${zname(z)}</button>`).join(''):'';
+  }
   const rd=S.farm.list.some((p,i)=>i<S.farm.pens&&p&&penLeft(p)<=0);
   setText('bf',el.bf,'양식장 (F)'+(rd?' !':''));
 }
@@ -1563,6 +1583,7 @@ function renderShop(){
       const lv=S.upg[u.k],maxed=lv>=u.max,cost=u.cost[lv];
       h+=`<div class="row"><div><b>${u.name}</b> <i>Lv ${lv}/${u.max}</i><br><small>${u.desc} · ${u.eff(lv)}${maxed?'':' → '+u.eff(lv+1)}</small></div><button data-k="${u.k}" ${maxed||S.gold<cost?'disabled':''}>${maxed?'MAX':cost+' G'}</button></div>`;
     }
+    h+=`<div class="row"><div><b>터널</b> ${S.tunnel?'<i class="owned">보유</i>':''}<br><small>물속 터널로 개방한 층까지 곧장 이동 (1~3키 / 화면 버튼) · 옆 이동 속도 증가 · 사슬 길이 제한 없음</small></div><button data-tunnel="1" ${S.tunnel||S.gold<TUNNEL?'disabled':''}>${S.tunnel?'구매 완료':TUNNEL+' G'}</button></div>`;
     h+=`<div class="gamble">도박 (성공 45%, 두 배): <button data-b="10">10</button><button data-b="50">50</button><button data-b="100">100</button><button data-b="all">올인</button></div>`;
   }else if(ui.tab===1){
     h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.</small>`;
@@ -1698,6 +1719,7 @@ el.mapBox.addEventListener('click',e=>{
 });
 $('btnMap').addEventListener('click',toggleMaps);
 $('btnFarm').addEventListener('click',toggleFarm);
+$('tunnel').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&b.dataset.z!==undefined)startDive(parseInt(b.dataset.z,10));});
 $('btnJournal').addEventListener('click',toggleJournal);
 el.setBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
@@ -1758,6 +1780,10 @@ el.shopBox.addEventListener('click',e=>{
     }
     return;
   }
+  if(b.dataset.tunnel!==undefined){
+    if(!S.tunnel&&S.gold>=TUNNEL){S.gold-=TUNNEL;S.tunnel=true;sfx('craft');toast('터널 개통! 사슬이 물속 터널을 지난다 (1~3키)',3200);save();renderShop();}
+    return;
+  }
   if(b.dataset.k){
     const u=UPG.find(x=>x.k===b.dataset.k),lv=S.upg[u.k];
     if(lv<u.max&&S.gold>=u.cost[lv]){S.gold-=u.cost[lv];S.upg[u.k]++;sfx('sell');save();renderShop();}
@@ -1800,6 +1826,7 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='f'||e.key==='F')toggleFarm();
   else if(e.key==='j'||e.key==='J')toggleJournal();
   else if(e.key==='o'||e.key==='O')toggleSettings();
+  else if(e.key>='1'&&e.key<='3'&&!panelOpen()&&!ui.intro&&!ui.ending)startDive(+e.key-1);
   else if(e.key==='m'||e.key==='M')$('btnSound').click();
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space')inp.down=false;});
@@ -1825,7 +1852,7 @@ function frame(ts){
 load();fillQuests();initFish();fit();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,startDive,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
