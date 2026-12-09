@@ -71,6 +71,7 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
 #quip.on{display:block;animation:tin .15s}
 .pick{display:flex;flex-wrap:wrap;gap:.3em;padding:.4em 0;justify-content:center}
 .pick button{font-size:.85em;padding:.2em .5em}
+.pick button.boss{border-color:#ffd23f}
 .cxg{display:flex;flex-wrap:wrap;gap:.3em;text-align:left;margin:.3em 0 .6em}
 .cxi{border:.12em solid #3a4f78;padding:.1em .45em;font-size:.8em;color:#6f7d98}
 .cxi.on{color:#fff;border-color:#7fd1ff}
@@ -488,11 +489,13 @@ function pickType(z){
 }
 function removeFish(f){const i=fishes.indexOf(f);if(i>=0)fishes.splice(i,1);}
 function initFish(){fishes.length=0;for(let z=0;z<S.unlocked;z++)for(let i=0;i<7;i++)fishes.push(makeFish(pickType(z),false));initObs();ev.school=0;ev.gull=null;}
-function spawnBoss(z,extra){
+function spawnBoss(z,extra,rem){
   const def=BOSSES.find(b=>b.m===S.map&&b.z===z&&!!b.extra===!!extra);if(!def)return;
-  const f=makeFish(def,true);f.extra=!!extra;f.y=(f.y0+f.y1)/2;fishes.push(f);
+  const f=makeFish(def,true);f.extra=!!extra;f.y=(f.y0+f.y1)/2;
+  if(rem){f.rematch=1;f.maxSt=f.stam=+(f.maxSt*1.4).toFixed(1);f.pw*=1.15;f.val=Math.round(f.val*1.5);f.name+=' (재도전)';}
+  fishes.push(f);
   toast((extra?'⚠ 수배 보스 출현! ':'⚠ 보스 출현! ')+f.name,3200);sfx('boss');S.shake=8;
-  cutin(f.name,extra?'— 수배 보스 —':'— 보스 출현 —');quip('boss',true);
+  cutin(f.name,rem?'— 재도전 —':extra?'— 수배 보스 —':'— 보스 출현 —');quip('boss',true);
 }
 function spawnChest(){
   const z=(Math.random()*S.unlocked)|0;
@@ -758,12 +761,12 @@ function bgm(dt){
 }
 
 /* ---------- 양식장 ---------- */
-const spInfo=n=>TYPES.find(t=>t.name===n);
+const spInfo=n=>TYPES.find(t=>t.name===n)||BOSSES.find(t=>t.name===n);
 const tierOf=t=>t.z+3*t.m;
-const growT=t=>120+60*tierOf(t);
-const fingerCost=t=>Math.max(5,Math.round(t.val*.35));
+const growT=t=>t.boss?900+300*tierOf(t):120+60*tierOf(t);
+const fingerCost=t=>Math.max(5,Math.round(t.val*(t.boss?.4:.35)));
 const feedCost=t=>Math.max(3,Math.round(t.val*.15));
-const harvVal=t=>Math.round(t.val*1.3*luckMul());
+const harvVal=t=>Math.round(t.val*(t.boss?1:1.3)*luckMul());
 const PEN_COST=[500,1500,4000,9000];
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 const penLeft=p=>p.T-(Date.now()-p.t0)/1000;
@@ -795,7 +798,7 @@ function harvest(i){
   S.rec.harvest++;S.rec.best=Math.max(S.rec.best,v);
   toast(`${tag}${p.sp} 수확! +${v} G`,2600);sfx(tag==='황금 '?'gold':'harv');
   qEvt('harvest');qEvt('earn',null,v);chEvt('farm');
-  if(Math.random()<.15)addPieces(1);
+  if(Math.random()<(t.boss?.3:.15))addPieces(1);
   quip('harvest');save();
   return true;
 }
@@ -1020,7 +1023,7 @@ function land(f){
     chEvt('total');
     if(f.mut)chEvt('mut');
     if(f.gold)chEvt('gold');
-    if(boss)chEvt('boss');
+    if(boss&&!f.rematch)chEvt('boss');
     if(z===2)chEvt('deep');
     if(S.map===1)chEvt('ice');
     if(S.map===2)chEvt('lava');
@@ -1028,7 +1031,7 @@ function land(f){
     if((f.maxTn||0)>=85)chEvt('tense');
   }
   qEvt('earn',null,val);
-  if(boss){giveTrophy(tg);giveCore(extra?2:1,'보스');bossDown(z,extra);}
+  if(boss){giveTrophy(tg);giveCore(extra?2:1,'보스');if(!f.rematch)bossDown(z,extra);}
   else if(f.mut&&Math.random()<.08)giveCore(1,'돌연변이');
   save();
 }
@@ -1418,7 +1421,7 @@ function drawPens(){
       const info=spInfo(p.sp),st=penState(p),n=st===2?3:1+Math.min(2,((1-penLeft(p)/p.T)*3)|0);
       for(let k=0;k<n;k++){
         const fx=x+2+Math.round(4+3.5*Math.sin(S.t*1.3+k*2+i)),fy=WATER+2+((k*2+i)%4);
-        rect(fx,fy,3,2,info?info.c:'#fff');rect(fx+1,fy,1,1,info?info.b:'#fff');
+        rect(fx,fy,3,2,info?info.c:'#fff');rect(fx+1,fy,1,1,info?info.b:'#fff');if(info&&info.boss)rect(fx,fy-1,3,1,'#ffd23f');
         if(p.mut&&((S.t*4+k)|0)%2){const pm=MUTS.find(m=>m.k===p.mut);rect(fx+1,fy-2,1,1,pm?pm.ic:'#fff');}
       }
       if(st===2&&((S.t*3|0)%2)){rect(x+5,WATER-10,2,4,'#ffe27a');rect(x+5,WATER-5,2,1,'#ffe27a');}
@@ -1649,15 +1652,15 @@ function switchMap(i){
 let farmKey='';
 const farmSig=()=>S.farm.list.map((p,i)=>i<S.farm.pens&&p?(penLeft(p)<=0?'r':'g'):'e').join('');
 function renderFarm(){
-  const F=S.farm,known=TYPES.filter(t=>S.cx[t.name]);
+  const F=S.farm,known=TYPES.concat(BOSSES).filter(t=>S.cx[t.name]);
   let h=`<h2>양식장 <span style="font-size:.8em">${S.gold} G</span></h2>`;
   h+=`<div class="row"><div><b>돌연변이 코어 ${S.cores}개</b><br><small>양식 중인 물고기에 주입하면 돌연변이로 자란다 (수확가 2.2~3배). 성공 확률 ${Math.round(coreRate()*100)}% (연속 실패 ${S.coreFail}/10, 10연패 시 확정) · 실패하면 코어 소멸. 난파선·보스·돌연변이 낚시로 얻는다.</small></div></div>`;
-  h+=`<small>도감에 등록된 물고기만 입식할 수 있다. 시간이 지나면 자라고, 사료를 주면 빨라진다(최대 3번). 창을 닫아도, 게임을 꺼도 계속 자란다. 수확하면 판매가의 약 1.3배!</small>`;
+  h+=`<small>도감에 등록된 물고기만 입식할 수 있다. 시간이 지나면 자라고, 사료를 주면 빨라진다(최대 3번). 창을 닫아도, 게임을 꺼도 계속 자란다. 수확하면 판매가의 약 1.3배! 처치한 보스(★)도 입식할 수 있다(오래 걸리고 비싸지만 수확가는 판매가 1배).</small>`;
   for(let i=0;i<F.pens;i++){
     const p=F.list[i];
     if(!p){
       h+=`<div class="row"><div><b>${i+1}번 가두리</b> <i class="lock">비어 있음</i></div><button data-stock="${i}" ${known.length?'':'disabled'}>${ui.pick===i?'선택 중…':'입식'}</button></div>`;
-      if(ui.pick===i)h+=`<div class="pick">`+known.map(t=>`<button data-sp="${t.name}" ${S.gold<fingerCost(t)?'disabled':''}>${t.name}<br><small>${fingerCost(t)} G · ${fmtT(growT(t))}</small></button>`).join('')+`<button data-cancel="1" class="sub">취소</button></div>`;
+      if(ui.pick===i)h+=`<div class="pick">`+known.map(t=>`<button data-sp="${t.name}" class="${t.boss?'boss':''}" ${S.gold<fingerCost(t)?'disabled':''}>${t.boss?'★ ':''}${t.name}<br><small>${fingerCost(t)} G · ${fmtT(growT(t))}</small></button>`).join('')+`<button data-cancel="1" class="sub">취소</button></div>`;
       if(!known.length&&i===0)h+=`<small class="lock">아직 도감에 등록된 물고기가 없다. 먼저 낚아 보자!</small>`;
     }else{
       const t=spInfo(p.sp),left=penLeft(p),ready=left<=0,pct=Math.max(0,Math.min(100,Math.round((1-left/p.T)*100)));
@@ -1678,7 +1681,7 @@ function tickFarm(){
 }
 /* ----- 도감 / 퀘스트 / 기록 ----- */
 function renderJournal(){
-  let h=`<h2>수첩</h2><div class="tabs">${['퀘스트','도감','기록'].map((n,i)=>`<button data-jt="${i}" class="${ui.jtab===i?'on':''}">${n}</button>`).join('')}</div>`;
+  let h=`<h2>수첩</h2><div class="tabs">${['퀘스트','도감','기록','보스'].map((n,i)=>`<button data-jt="${i}" class="${ui.jtab===i?'on':''}">${n}</button>`).join('')}</div>`;
   if(ui.jtab===0){
     h+=`<small>의뢰를 달성하면 골드와(가끔) 설계도 조각을 받는다. 마음에 안 들면 교체!</small>`;
     S.quests.forEach((q,i)=>{
@@ -1697,6 +1700,14 @@ function renderJournal(){
       h+=`</div>`;
     });
     h+=`<div style="text-align:left"><b>돌연변이</b></div><div class="cxg">`+MUTS.map(m=>`<span class="cxi ${S.mutSeen[m.k]?'on':''}">${S.mutSeen[m.k]?m.name:'???'}</span>`).join('')+`</div>`;
+  }else if(ui.jtab===3){
+    const busy=hk.st!=='idle'||fishes.some(f=>f.boss);
+    h+=`<small>처치한 보스에게 다시 도전한다. 재도전 보스는 체력 ×1.4, 판매가 ×1.5. 설계도 조각과 코어도 다시 나온다. 갈고리를 회수한 상태에서만 가능.</small>`;
+    BOSSES.forEach((b,bi)=>{
+      if(b.m!==S.map)return;
+      const c=S.cx[b.name];
+      h+=`<div class="row"><div><b>${c?b.name:'???'}</b> ${b.extra?'<i class="bp">수배</i>':''}<br><small>${c?`${MAPS[b.m].zones[b.z]} · 처치 ${c.n}회 · 기본 ${b.val} G`:'아직 처치하지 못했다'}</small></div><button data-rm="${bi}" ${!c||busy?'disabled':''}>재도전</button></div>`;
+    });
   }else{
     const m=Math.floor(S.playtime/60),r=S.rec,tc=S.guns.slice(GUNS.length).filter(Boolean).length;
     const rows=[['플레이 시간',`${Math.floor(m/60)}시간 ${m%60}분`],['낚은 물고기',S.total+'마리'],['황금 물고기',S.goldCaught+'마리'],['돌연변이',S.mutCaught+'마리'],['최고 판매가',r.best+' G'],['최대 콤보',r.combo+'연속'],['격추한 갈매기',r.gull+'마리'],['양식 수확',r.harvest+'번'],['코어 사용',r.coreUsed+'번'],['완료한 퀘스트',r.qdone+'개'],['전리품 총',tc+'/'+TROPHY.length]];
@@ -1756,6 +1767,11 @@ el.jBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
   if(b.id==='jClose'){toggleJournal();return;}
   if(b.dataset.jt!==undefined){ui.jtab=parseInt(b.dataset.jt,10)||0;renderJournal();return;}
+  if(b.dataset.rm!==undefined){
+    const def=BOSSES[parseInt(b.dataset.rm,10)];
+    if(def&&def.m===S.map&&S.cx[def.name]&&hk.st==='idle'&&!fishes.some(f=>f.boss)){spawnBoss(def.z,!!def.extra,true);toggleJournal();}
+    return;
+  }
   if(b.dataset.qre!==undefined){const i=parseInt(b.dataset.qre,10);if(S.quests[i]){S.quests[i]=newQuest(otherKinds(i));save();renderJournal();}}
 });
 
@@ -1852,7 +1868,7 @@ function frame(ts){
 load();fillQuests();initFish();fit();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,startDive,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,startDive,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
