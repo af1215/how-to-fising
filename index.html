@@ -121,6 +121,7 @@ input{font:inherit;color:#fff;background:#0c1630;border:.15em solid #3a4f78;padd
     <div id="maps" class="overlay"><div class="card" id="mapBox"></div></div>
     <div id="farm" class="overlay"><div class="card" id="farmBox"></div></div>
     <div id="settings" class="overlay"><div class="card" id="setBox"></div></div>
+    <div id="debug" class="overlay"><div class="card" id="dbgBox"></div></div>
     <div id="journal" class="overlay"><div class="card" id="jBox"></div></div>
 
     <div id="ending" class="overlay"><div class="card">
@@ -318,14 +319,14 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnel:false,cores:0,coreFail:0,
+  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnel:false,cores:0,coreFail:0,
   get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
   get catches(){return this.mp[this.map].catches;},
   get ended(){return this.mp[this.map].ended;},set ended(v){this.mp[this.map].ended=v;}};
-const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,tab:0,jtab:0,pick:-1};
-const panelOpen=()=>ui.shop||ui.maps||ui.farm||ui.journal||ui.settings;
+const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,debug:false,tab:0,jtab:0,pick:-1};
+const panelOpen=()=>ui.shop||ui.maps||ui.farm||ui.journal||ui.settings||ui.debug;
 const mapOpen=i=>i===0||(i>0&&i<MAPS.length&&S.mp[i-1].ended);
 const zname=z=>MAPS[S.map].zones[z];
 const gun=()=>S.gun>=0&&S.guns[S.gun]?ALLG[S.gun]:null;
@@ -343,7 +344,21 @@ function targetGun(){
   for(let k=0;k<GUNS.length;k++)if(ok(k))return k;
   return -1;
 }
-const gv=k=>{const g=gun();return g&&g[k]!=null?g[k]:0;};
+const GSCALE=['sell','wb','perf','tn','boss','pw'];
+const gv=k=>{const g=gun();if(!g)return 0;let v=g[k]!=null?g[k]:0;const L=S.glv[S.gun]|0;if(L){if(GSCALE.includes(k))v*=1+.2*L;else if(k==='whips'&&L>=5)v+=1;}return v;};
+const gr=()=>{const g=gun();return g?(g.r||12)+1.5*(S.glv[S.gun]|0):0;};
+/* 총 강화: 레벨당 보너스 +20%, 조준 범위 +1.5, 제작 총 Lv5 채찍 +1. Lv3부터 코어 필요 */
+const maxLv=k=>k<GUNS.length?5:3;
+const UPM=[1,2.5,5,9,15];
+const baseUp=k=>k<GUNS.length?GUNS[k].cost*2:([1500,6000,24000][Math.floor((k-GUNS.length)/6)]||24000);
+const upCost=k=>Math.round(baseUp(k)*UPM[Math.min(4,S.glv[k]|0)]);
+const upCores=k=>(S.glv[k]|0)>=2?(S.glv[k]|0)-1:0;
+function upgradeGun(k){
+  if(!(k>=0&&k<ALLG.length)||!S.guns[k]||S.glv[k]>=maxLv(k))return false;
+  const c=upCost(k),n=upCores(k);
+  if(S.gold<c||S.cores<n){toast(S.cores<n?'코어가 부족해요':'골드가 부족해요');return false;}
+  S.gold-=c;S.cores-=n;S.glv[k]++;sfx('craft');toast(`${ALLG[k].name} 강화 성공! Lv ${S.glv[k]}`,2600);save();return true;
+}
 const hk={st:'idle',x:ANCHOR.x,y:ANCHOR.y,vx:0,vy:0,fish:null,tension:0,stun:0,dive:null};
 const inp={down:false,pressed:false,lock:false,sx:ANCHOR.x+70,sy:WATER+30};
 const cam={y:0};
@@ -365,9 +380,11 @@ const ev={gull:null,gullT:rnd(40,70),storm:0,stormT:rnd(100,170),flash:0,school:
 const DAY=300;
 function dark(){const c=(S.t/DAY)%1,k=.5-.5*Math.cos(c*6.2832);return clamp((k-.6)*3.5,0,1);}
 let shotCd=0;
+const dbg={on:false,speed:1,god:false,msg:''};
+try{if(localStorage.getItem('chainfish_dbg_v1')==='1')dbg.on=true;}catch(e){}
 
 let reloading=false;
-function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,tunnel:S.tunnel,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
+function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnel:S.tunnel,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
 function save(){if(reloading)return;try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch(e){}cloud.dirty=true;}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
@@ -400,6 +417,8 @@ function load(){
     if(d.mutSeen&&typeof d.mutSeen==='object')for(const m of MUTS)S.mutSeen[m.k]=!!d.mutSeen[m.k];
     if(d.rec&&typeof d.rec==='object')for(const k of Object.keys(S.rec))S.rec[k]=Math.max(0,num(d.rec[k]));
     if(Array.isArray(d.quests))S.quests=d.quests.slice(0,3).filter(q=>q&&QTYPES.includes(q.t)).map(q=>({t:q.t,sp:typeof q.sp==='string'?q.sp:'',goal:Math.max(1,num(q.goal)),p:Math.max(0,num(q.p)),gold:Math.max(0,num(q.gold)),pc:clamp(num(q.pc),0,1)}));
+    if(Array.isArray(d.glv))for(let i=0;i<ALLG.length;i++)S.glv[i]=clamp(Math.round(num(d.glv[i])),0,maxLv(i));
+    S.dbgUsed=!!d.dbg;
     S.tunnel=!!d.tunnel;S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
     if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
@@ -895,6 +914,7 @@ function fight(dt,hold){
     }
   }
   hk.tension=clamp(hk.tension,0,100);
+  if(dbg.on&&dbg.god)hk.tension=Math.min(hk.tension,40);
   f.maxTn=Math.max(f.maxTn||0,hk.tension);
   f.x=clamp(f.x,12,W-12);f.y=clamp(f.y,WATER+8,limitY()-4);
   const dx=f.x-ANCHOR.x,dy=f.y-ANCHOR.y,d=Math.hypot(dx,dy),L=chainLen();
@@ -931,7 +951,7 @@ function fireAimed(f,ax,ay){
   const g=gun();if(!g)return;
   if(shotCd>0||f.whips>=maxWhips())return;
   shotCd=.16;
-  const r=g.r||12,nx=(ax-f.x)/(f.w/2+r),ny=(ay-f.y)/(f.h/2+r);
+  const r=gr(),nx=(ax-f.x)/(f.w/2+r),ny=(ay-f.y)/(f.h/2+r);
   if(nx*nx+ny*ny<1){tracer(f.x,f.y);whip(f);}
   else{tracer(ax,ay);f.combo=0;floatTxt(ax,ay-6,'x','#ff8a7a');}
 }
@@ -955,7 +975,7 @@ function airFish(dt){
   if(inp.pressed){
     const jit=ev.storm>0?7:0,ax=inp.sx+rnd(-jit,jit),ay=inp.sy+cam.y+rnd(-jit,jit),g=gun();
     const aa=g&&S.opt.autoAim;
-    if(ev.gull&&Math.hypot(ax-ev.gull.x,ay-ev.gull.y)<(aa?40:12+(g?(g.r||12)*.5:4)))killGull();
+    if(ev.gull&&Math.hypot(ax-ev.gull.x,ay-ev.gull.y)<(aa?40:12+(g?gr()*.5:4)))killGull();
     else if(g)aa?fireAimed(f,f.x,f.y):fireAimed(f,ax,ay);
     else if(f.whips<maxWhips())whip(f);
   }
@@ -1458,7 +1478,7 @@ function drawGull(){
 }
 function drawAim(){
   if(hk.st!=='air'||!gun())return;
-  const g=gun(),r=g.r||12,fa=S.opt.autoAim&&hk.fish,x=Math.round(fa?hk.fish.x:inp.sx),y=Math.round(fa?hk.fish.y:inp.sy+cam.y);
+  const g=gun(),r=gr(),fa=S.opt.autoAim&&hk.fish,x=Math.round(fa?hk.fish.x:inp.sx),y=Math.round(fa?hk.fish.y:inp.sy+cam.y);
   ctx.globalAlpha=.8;
   for(let a=0;a<16;a++){const t=a/16*6.2832;rect(Math.round(x+Math.cos(t)*r),Math.round(y+Math.sin(t)*r),1,1,'#ffe27a');}
   rect(x-2,y,5,1,'#ffffff');rect(x,y-2,1,5,'#ffffff');ctx.globalAlpha=1;
@@ -1528,7 +1548,7 @@ function draw(){
 }
 
 /* ---------- HUD / UI ---------- */
-const el={gold:$('gold'),depth:$('depth'),boss:$('bossinfo'),fight:$('fight'),fname:$('fname'),st:$('stbar').firstElementChild,tn:$('tbar').firstElementChild,tnote:$('tnote'),hint:$('hint'),toasts:$('toasts'),shopBox:$('shopBox'),mapBox:$('mapBox'),farmBox:$('farmBox'),jBox:$('jBox'),setBox:$('setBox'),bf:$('btnFarm'),gear:$('gearinfo')};
+const el={gold:$('gold'),depth:$('depth'),boss:$('bossinfo'),fight:$('fight'),fname:$('fname'),st:$('stbar').firstElementChild,tn:$('tbar').firstElementChild,tnote:$('tnote'),hint:$('hint'),toasts:$('toasts'),shopBox:$('shopBox'),mapBox:$('mapBox'),farmBox:$('farmBox'),jBox:$('jBox'),setBox:$('setBox'),dbgBox:$('dbgBox'),bf:$('btnFarm'),gear:$('gearinfo')};
 const cache={};
 function setText(k,node,v){if(cache[k]!==v){cache[k]=v;node.textContent=v;}}
 function toast(msg,ms){
@@ -1561,7 +1581,7 @@ function updateHud(){
   else b=`${zname(front)} 보스까지 ${Math.min(NEED,S.catches[front])}/${NEED}`;
   setText('boss',el.boss,b);
   const g=gun(),tk=targetGun();
-  setText('gear',el.gear,`${g?'총: '+g.name:'총: 없음'}${tk>=0?` · 설계도 ${GUNS[tk].name} ${S.bp[tk]}/${GUNS[tk].bp}`:''} · 황금 ${S.goldCaught}`);
+  setText('gear',el.gear,`${g?'총: '+g.name:'총: 없음'}${tk>=0?` · 설계도 ${GUNS[tk].name} ${S.bp[tk]}/${GUNS[tk].bp}`:''} · 황금 ${S.goldCaught}${dbg.on?' · DEBUG'+(dbg.god?' 무적':'')+(dbg.speed>1?' x'+dbg.speed:''):''}`);
   const fighting=hk.st==='hooked'||hk.st==='reel';
   el.fight.style.display=fighting?'block':'none';
   if(fighting&&hk.fish){
@@ -1581,6 +1601,11 @@ function updateHud(){
   const rd=S.farm.list.some((p,i)=>i<S.farm.pens&&p&&penLeft(p)<=0);
   setText('bf',el.bf,'양식장 (F)'+(rd?' !':''));
 }
+function upBtn(k){
+  const L=S.glv[k]|0;if(L>=maxLv(k))return `<button disabled>MAX</button>`;
+  const c=upCost(k),n=upCores(k);
+  return `<button data-up="${k}" ${S.gold<c||S.cores<n?'disabled':''}>강화 ${c} G${n?' +코어 '+n:''}</button>`;
+}
 function renderShop(){
   let h=`<h2>상점 <span style="font-size:.8em">${S.gold} G</span></h2>`;
   const tabs=['강화','총기 공방','전리품','도전'];
@@ -1593,24 +1618,24 @@ function renderShop(){
     h+=`<div class="row"><div><b>터널</b> ${S.tunnel?'<i class="owned">보유</i>':''}<br><small>물속 터널로 개방한 층까지 곧장 이동 (1~3키 / 화면 버튼) · 옆 이동 속도 증가 · 사슬 길이 제한 없음</small></div><button data-tunnel="1" ${S.tunnel||S.gold<TUNNEL?'disabled':''}>${S.tunnel?'구매 완료':TUNNEL+' G'}</button></div>`;
     h+=`<div class="gamble">도박 (성공 45%, 두 배): <button data-b="10">10</button><button data-b="50">50</button><button data-b="100">100</button><button data-b="all">올인</button></div>`;
   }else if(ui.tab===1){
-    h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.</small>`;
+    h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.<br>강화: 레벨당 보너스 +20%·조준 범위 증가, Lv3부터 코어가 필요하고 제작 총은 Lv5에 채찍 +1. (제작 총 최대 Lv5, 전리품 총 최대 Lv3) · 코어 ${S.cores}개</small>`;
     const tg=targetGun();
     GUNS.forEach((g,k)=>{
       const have=S.bp[k],owned=S.guns[k],eq=S.gun===k,open=gunOpen(k);
       let btn;
-      if(owned)btn=`<button data-eq="${k}">${eq?'해제':'장착'}</button>`;
+      if(owned)btn=`<div class="btns">${upBtn(k)}<button data-eq="${k}">${eq?'해제':'장착'}</button></div>`;
       else if(!open)btn=`<button disabled>잠김</button>`;
       else btn=`<div class="btns"><button data-tg="${k}" class="${tg===k?'on':''}" ${have>=g.bp?'disabled':''}>${tg===k?'★ 목표':'목표'}</button><button data-craft="${k}" ${have<g.bp||S.gold<g.cost?'disabled':''}>제작 ${g.cost} G</button></div>`;
-      const tag=owned?`<i class="owned">${eq?'장착 중':'보유'}</i>`:(open?`<i class="bp">설계도 ${have}/${g.bp}</i>`:`<i class="lock">${LOCKHINT[k]}</i>`);
+      const tag=owned?`<i class="owned">${eq?'장착 중':'보유'} · Lv ${S.glv[k]}/${maxLv(k)}</i>`:(open?`<i class="bp">설계도 ${have}/${g.bp}</i>`:`<i class="lock">${LOCKHINT[k]}</i>`);
       h+=`<div class="row"><div><b>${g.name}</b> ${tag}<br><small>${g.desc}</small></div>${btn}</div>`;
     });
   }else if(ui.tab===2){
     h+=`<small>보스를 처음 쓰러뜨리면 그 보스의 총을 받는다. 제작하는 총보다 약하지만 바로 쓸 수 있다. 수배 보스는 구역의 보스를 잡은 뒤 가끔 나타난다.</small>`;
     TROPHY.forEach((t,i)=>{
       const idx=GUNS.length+i,owned=S.guns[idx],eq=S.gun===idx,bs=BOSSES[i];
-      const tag=owned?`<i class="owned">${eq?'장착 중':'보유'}</i>`:'';
+      const tag=owned?`<i class="owned">${eq?'장착 중':'보유'} · Lv ${S.glv[idx]}/${maxLv(idx)}</i>`:'';
       const sub=owned?t.desc:`처치: ${bs.name}${bs.extra?' (수배)':''} · ${MAPS[bs.m].name}`;
-      h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<button data-eq="${idx}">${eq?'해제':'장착'}</button>`:''}</div>`;
+      h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<div class="btns">${upBtn(idx)}<button data-eq="${idx}">${eq?'해제':'장착'}</button></div>`:''}</div>`;
     });
   }else{
     h+=`<small>달성하면 설계도 조각이 목표 총에 자동으로 쌓인다.</small>`;
@@ -1625,7 +1650,7 @@ function renderShop(){
 const RENDER={};
 function openPanel(k){
   if(ui.intro||ui.ending)return;
-  const cur=['shop','maps','farm','journal','settings'].find(p=>ui[p]);
+  const cur=['shop','maps','farm','journal','settings','debug'].find(p=>ui[p]);
   if(cur&&cur!==k)return;
   ui[k]=!ui[k];$(k).classList.toggle('on',ui[k]);
   if(ui[k])RENDER[k]();
@@ -1795,6 +1820,48 @@ function cloudTick(){
   const n=Date.now();if(n-cloud.lastTry<45000)return;
   cloud.lastTry=n;cloudPush(false,true);
 }
+const DBG_HASH=2176809734;
+const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+function dbgUnlock(code){
+  if(fnv(String(code||'').trim().toLowerCase())===DBG_HASH){dbg.on=true;dbg.msg='디버그 모드가 켜졌어요';try{localStorage.setItem('chainfish_dbg_v1','1');}catch(e){}}
+  else dbg.msg='코드가 맞지 않아요';
+  renderSettings();
+}
+function dbgOff(){dbg.on=false;dbg.god=false;dbg.speed=1;dbg.msg='디버그 모드를 껐어요';try{localStorage.removeItem('chainfish_dbg_v1');}catch(e){}renderSettings();}
+const toggleDebug=()=>{if(dbg.on)openPanel('debug');};
+function dbgDo(a){
+  if(!dbg.on)return;
+  S.dbgUsed=true;
+  switch(a){
+    case'gold':S.gold+=1000000;break;
+    case'gold2':S.gold+=100000000;break;
+    case'cores':S.cores+=10;break;
+    case'bp':for(let k=0;k<GUNS.length;k++)S.bp[k]=GUNS[k].bp;break;
+    case'guns':for(let i=0;i<ALLG.length;i++)S.guns[i]=true;if(S.gun<0)S.gun=0;break;
+    case'glv':for(let i=0;i<ALLG.length;i++)S.glv[i]=maxLv(i);break;
+    case'maps':for(const m of S.mp){m.unlocked=3;m.bossDone.fill(true);m.extra.fill(true);m.ended=true;}if(hk.st==='idle')initFish();else initObs();break;
+    case'cx':for(const t of TYPES.concat(BOSSES))if(!S.cx[t.name])S.cx[t.name]={n:1,best:t.val};for(const m of MUTS)S.mutSeen[m.k]=true;break;
+    case'farm':S.farm.pens=6;for(const p of S.farm.list)if(p)p.t0=Date.now()-p.T*1000-1000;break;
+    case'storm':ev.storm=35;break;
+    case'night':S.t=DAY*.5;break;
+    case'day':S.t=0;break;
+    case'gull':ev.gullT=0;if(!ev.gull)ev.gull={x:BOAT_X+130,y:20,vx:0,side:1,state:'chase',life:8,ph:0};break;
+    case'school':startSchool();break;
+    case'goldfish':if(!fishes.some(f=>f.gold))spawnGold();break;
+    case'chest':if(!fishes.some(f=>f.chest))spawnChest();break;
+    case'god':dbg.god=!dbg.god;break;
+    case'speed':dbg.speed=dbg.speed>=4?1:dbg.speed*2;break;
+  }
+  save();renderDebug();
+}
+function renderDebug(){
+  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
+  let h=`<h2>디버그</h2><small>테스트용이에요. 치트를 쓴 세이브에는 표시가 남아요.</small><div class="pick">${L.map(([a,t])=>`<button data-dg="${a}">${t}</button>`).join('')}</div>`;
+  h+=`<div style="text-align:left"><b>보스 소환 (${MAPS[S.map].name})</b></div><div class="pick">${BOSSES.map((x,i)=>x.m===S.map?`<button data-dgb="${i}" class="${x.extra?'':'boss'}">${x.name}</button>`:'').join('')}</div>`;
+  h+=`<div class="foot"><button id="dbgClose">닫기</button></div>`;
+  el.dbgBox.innerHTML=h;
+}
+RENDER.debug=()=>renderDebug();
 function renderSettings(){
   const on=S.opt.autoAim;
   let h=`<h2>설정</h2><div class="row"><div><b>총 자동 조준</b><br><small>켜면 총을 든 채로 탭만 해도 공중의 물고기에 자동으로 명중한다. 도둑갈매기는 가까이 탭하면 쏜다.</small></div><button data-aa="1" class="${on?'on':''}">${on?'켜짐':'꺼짐'}</button></div>`;
@@ -1810,6 +1877,10 @@ function renderSettings(){
       h+=`<div class="row"><div><b>저장이 서로 달라요</b><br><small>클라우드: 플레이 ${Math.floor(p.playtime/60)}분 · ${fmtDate(p.updatedAt)}<br>이 기기: 플레이 ${Math.floor(S.playtime/60)}분</small></div><div class="btns"><button data-cl="usecloud">클라우드 쓰기</button><button data-cl="usehere" class="sub">이 기기로 덮어쓰기</button></div></div>`;
     }else h+=`<div class="row"><div><small>다른 기기에서 하던 진행을 가져옵니다. 이 기기의 진행은 덮어써져요.</small></div><button data-cl="pull" class="sub" ${cloud.busy?'disabled':''}>클라우드에서 불러오기</button></div>`;
   }
+  h+=`<h2 style="margin-top:.9em">디버그 모드</h2>`;
+  if(!dbg.on)h+=`<div class="form"><input id="dbgCode" type="password" placeholder="코드 입력" maxlength="40" autocomplete="off"></div><div class="btns" style="justify-content:center"><button data-dbg="unlock">활성화</button></div>`;
+  else h+=`<div class="row"><div><b>디버그 모드</b> <i class="owned">켜짐</i><br><small>패널은 백틱(~ 옆) 키로도 열 수 있어요.</small></div><div class="btns"><button data-dbg="open">패널 열기</button><button data-dbg="off" class="sub">끄기</button></div></div>`;
+  if(dbg.msg)h+=`<div class="gamble" style="color:#ffd23f">${esc(dbg.msg)}</div>`;
   if(cloud.msg)h+=`<div class="gamble" style="color:#ffd23f">${esc(cloud.msg)}</div>`;
   h+=`<div class="foot"><button id="setClose">닫기 (O)</button></div>`;
   el.setBox.innerHTML=h;
@@ -1830,6 +1901,12 @@ el.setBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
   if(b.id==='setClose'){toggleSettings();return;}
   if(b.dataset.aa){S.opt.autoAim=!S.opt.autoAim;save();renderSettings();return;}
+  if(b.dataset.dbg){
+    const d=b.dataset.dbg;
+    if(d==='unlock')dbgUnlock($('dbgCode').value);else if(d==='off')dbgOff();
+    else if(d==='open'){toggleSettings();toggleDebug();}
+    return;
+  }
   const c=b.dataset.cl;if(!c)return;
   if(c==='login'||c==='register')cloudAuth(c,$('cfName').value,$('cfPw').value,$('cfApi').value);
   else if(c==='push'){if(cloud.conflict)cloudUi('저장이 서로 달라요. 아래에서 먼저 고르세요');else cloudPush(false);}
@@ -1839,6 +1916,17 @@ el.setBox.addEventListener('click',e=>{
   else if(c==='usehere'&&cloud.pending){cloud.ver=cloud.pending.version;cloud.conflict=false;cloud.pending=null;cloud.pendingData=null;cloudPush(false);}
 });
 $('btnSet').addEventListener('click',toggleSettings);
+el.dbgBox.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('button');if(!b||!dbg.on)return;
+  if(b.id==='dbgClose'){toggleDebug();return;}
+  if(b.dataset.dg){dbgDo(b.dataset.dg);return;}
+  if(b.dataset.dgb!==undefined){
+    const def=BOSSES[parseInt(b.dataset.dgb,10)];
+    if(!def||def.m!==S.map)return;
+    if(fishes.some(f=>f.boss)){toast('이미 보스가 있어요');return;}
+    S.dbgUsed=true;spawnBoss(def.z,!!def.extra);toggleDebug();
+  }
+});
 el.farmBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
   const d=b.dataset,F=S.farm;
@@ -1890,6 +1978,7 @@ el.shopBox.addEventListener('click',e=>{
     if(k>=0&&k<GUNS.length&&gunOpen(k)&&!S.guns[k]){S.target=k;sfx('bp');save();renderShop();}
     return;
   }
+  if(b.dataset.up!==undefined){upgradeGun(parseInt(b.dataset.up,10));renderShop();return;}
   if(b.dataset.craft!==undefined){
     const k=parseInt(b.dataset.craft,10),g=GUNS[k];
     if(g&&!S.guns[k]&&S.bp[k]>=g.bp&&S.gold>=g.cost){
@@ -1944,6 +2033,7 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='f'||e.key==='F')toggleFarm();
   else if(e.key==='j'||e.key==='J')toggleJournal();
   else if(e.key==='o'||e.key==='O')toggleSettings();
+  else if(e.key==='`')toggleDebug();
   else if(e.key>='1'&&e.key<='3'&&!panelOpen()&&!ui.intro&&!ui.ending)startDive(+e.key-1);
   else if(e.key==='m'||e.key==='M')$('btnSound').click();
 });
@@ -1959,7 +2049,7 @@ function frame(ts){
   requestAnimationFrame(frame);
   const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
   const paused=panelOpen()||ui.intro||ui.ending;
-  if(!paused)update(dt);
+  if(!paused){const n=dbg.on?dbg.speed:1;for(let i=0;i<n;i++)update(dt);}
   else{
     S.t+=dt;inp.pressed=false;
     if(ui.intro){updateFish(dt);updateParts(dt);}
@@ -1972,7 +2062,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 load();fillQuests();initFish();fit();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,startDive,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,startDive,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
