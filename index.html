@@ -102,6 +102,7 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
       <button id="btnShop">상점 (S)</button>
       <button id="btnJournal">도감 (J)</button>
       <button id="btnFarm">양식장 (F)</button>
+      <button id="btnSet">설정 (O)</button>
       <button id="btnSound">소리 ON</button>
     </div>
 
@@ -113,6 +114,7 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
     <div id="shop" class="overlay"><div class="card" id="shopBox"></div></div>
     <div id="maps" class="overlay"><div class="card" id="mapBox"></div></div>
     <div id="farm" class="overlay"><div class="card" id="farmBox"></div></div>
+    <div id="settings" class="overlay"><div class="card" id="setBox"></div></div>
     <div id="journal" class="overlay"><div class="card" id="jBox"></div></div>
 
     <div id="ending" class="overlay"><div class="card">
@@ -310,14 +312,14 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0},farm:{pens:2,list:[null,null,null,null,null,null]},
+  guns:ALLG.map(()=>false),gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},
   get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
   get catches(){return this.mp[this.map].catches;},
   get ended(){return this.mp[this.map].ended;},set ended(v){this.mp[this.map].ended=v;}};
-const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,tab:0,jtab:0,pick:-1};
-const panelOpen=()=>ui.shop||ui.maps||ui.farm||ui.journal;
+const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,tab:0,jtab:0,pick:-1};
+const panelOpen=()=>ui.shop||ui.maps||ui.farm||ui.journal||ui.settings;
 const mapOpen=i=>i===0||(i>0&&i<MAPS.length&&S.mp[i-1].ended);
 const zname=z=>MAPS[S.map].zones[z];
 const gun=()=>S.gun>=0&&S.guns[S.gun]?ALLG[S.gun]:null;
@@ -357,7 +359,7 @@ const DAY=300;
 function dark(){const c=(S.t/DAY)%1,k=.5-.5*Math.cos(c*6.2832);return clamp((k-.6)*3.5,0,1);}
 let shotCd=0;
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)}));}catch(e){}}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
   if(!d||typeof d!=='object')return;
@@ -389,6 +391,7 @@ function load(){
     if(d.mutSeen&&typeof d.mutSeen==='object')for(const m of MUTS)S.mutSeen[m.k]=!!d.mutSeen[m.k];
     if(d.rec&&typeof d.rec==='object')for(const k of Object.keys(S.rec))S.rec[k]=Math.max(0,num(d.rec[k]));
     if(Array.isArray(d.quests))S.quests=d.quests.slice(0,3).filter(q=>q&&QTYPES.includes(q.t)).map(q=>({t:q.t,sp:typeof q.sp==='string'?q.sp:'',goal:Math.max(1,num(q.goal)),p:Math.max(0,num(q.p)),gold:Math.max(0,num(q.gold)),pc:clamp(num(q.pc),0,1)}));
+    if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
       S.farm.pens=clamp(Math.round(num(d.farm.pens))||2,2,6);
       if(Array.isArray(d.farm.list))for(let i=0;i<6;i++){const p=d.farm.list[i];S.farm.list[i]=(p&&spInfo(p.sp)&&num(p.T)>0)?{sp:p.sp,t0:num(p.t0),T:num(p.T),feeds:clamp(Math.round(num(p.feeds)),0,3)}:null;}
@@ -916,8 +919,9 @@ function airFish(dt){
   hk.x=f.x;hk.y=f.y;whipT=Math.max(0,whipT-dt);
   if(inp.pressed){
     const jit=ev.storm>0?7:0,ax=inp.sx+rnd(-jit,jit),ay=inp.sy+cam.y+rnd(-jit,jit),g=gun();
-    if(ev.gull&&Math.hypot(ax-ev.gull.x,ay-ev.gull.y)<12+(g?(g.r||12)*.5:4))killGull();
-    else if(g)fireAimed(f,ax,ay);
+    const aa=g&&S.opt.autoAim;
+    if(ev.gull&&Math.hypot(ax-ev.gull.x,ay-ev.gull.y)<(aa?40:12+(g?(g.r||12)*.5:4)))killGull();
+    else if(g)aa?fireAimed(f,f.x,f.y):fireAimed(f,ax,ay);
     else if(f.whips<maxWhips())whip(f);
   }
   if(f.vy>0&&f.y>=DECK_Y)land(f);
@@ -1410,7 +1414,7 @@ function drawGull(){
 }
 function drawAim(){
   if(hk.st!=='air'||!gun())return;
-  const g=gun(),r=g.r||12,x=Math.round(inp.sx),y=Math.round(inp.sy+cam.y);
+  const g=gun(),r=g.r||12,fa=S.opt.autoAim&&hk.fish,x=Math.round(fa?hk.fish.x:inp.sx),y=Math.round(fa?hk.fish.y:inp.sy+cam.y);
   ctx.globalAlpha=.8;
   for(let a=0;a<16;a++){const t=a/16*6.2832;rect(Math.round(x+Math.cos(t)*r),Math.round(y+Math.sin(t)*r),1,1,'#ffe27a');}
   rect(x-2,y,5,1,'#ffffff');rect(x,y-2,1,5,'#ffffff');ctx.globalAlpha=1;
@@ -1480,7 +1484,7 @@ function draw(){
 }
 
 /* ---------- HUD / UI ---------- */
-const el={gold:$('gold'),depth:$('depth'),boss:$('bossinfo'),fight:$('fight'),fname:$('fname'),st:$('stbar').firstElementChild,tn:$('tbar').firstElementChild,tnote:$('tnote'),hint:$('hint'),toasts:$('toasts'),shopBox:$('shopBox'),mapBox:$('mapBox'),farmBox:$('farmBox'),jBox:$('jBox'),bf:$('btnFarm'),gear:$('gearinfo')};
+const el={gold:$('gold'),depth:$('depth'),boss:$('bossinfo'),fight:$('fight'),fname:$('fname'),st:$('stbar').firstElementChild,tn:$('tbar').firstElementChild,tnote:$('tnote'),hint:$('hint'),toasts:$('toasts'),shopBox:$('shopBox'),mapBox:$('mapBox'),farmBox:$('farmBox'),jBox:$('jBox'),setBox:$('setBox'),bf:$('btnFarm'),gear:$('gearinfo')};
 const cache={};
 function setText(k,node,v){if(cache[k]!==v){cache[k]=v;node.textContent=v;}}
 function toast(msg,ms){
@@ -1496,7 +1500,7 @@ function hintText(){
     case'sink':return'꾹 누르면 감아올림 · 좌우로 움직여 조종 · 물고기에 닿으면 걸린다';
     case'hooked':{const f=hk.fish,p=f.phase;if(f.puff>0)return'복어가 부풀었다! 감아도 소용없어, 놓아!';if(f.biteT>0||(f.biteAt>0&&f.phT<=f.biteAt+.45))return'상어가 문다! 놓아!';return p==='calm'?'누르고 있어! 감아서 체력을 깎아라':p==='warn'?'놓아! 곧 날뛴다!':'놓고 버텨! 장력을 낮춰라';}
     case'reel':return'끌려온다…!';
-    case'air':return gun()?`물고기를 조준해서 탭! 연속 명중 = 콤보 (채찍 ${hk.fish.whips}/${maxWhips()})`:`탭! 사슬 채찍 (정점에서 치면 완벽!) ${hk.fish.whips}/${maxWhips()}`;
+    case'air':return gun()?`${S.opt.autoAim?'탭하면 자동 조준!':'물고기를 조준해서 탭!'} 연속 명중 = 콤보 (채찍 ${hk.fish.whips}/${maxWhips()})`:`탭! 사슬 채찍 (정점에서 치면 완벽!) ${hk.fish.whips}/${maxWhips()}`;
     case'retract':return'사슬을 회수하는 중…';
   }
   return'';
@@ -1571,7 +1575,7 @@ function renderShop(){
 const RENDER={};
 function openPanel(k){
   if(ui.intro||ui.ending)return;
-  const cur=['shop','maps','farm','journal'].find(p=>ui[p]);
+  const cur=['shop','maps','farm','journal','settings'].find(p=>ui[p]);
   if(cur&&cur!==k)return;
   ui[k]=!ui[k];$(k).classList.toggle('on',ui[k]);
   if(ui[k])RENDER[k]();
@@ -1656,6 +1660,12 @@ function renderJournal(){
   h+=`<div class="foot"><button id="jClose">닫기 (J)</button></div>`;
   el.jBox.innerHTML=h;
 }
+function renderSettings(){
+  const on=S.opt.autoAim;
+  el.setBox.innerHTML=`<h2>설정</h2><div class="row"><div><b>총 자동 조준</b><br><small>켜면 총을 든 채로 탭만 해도 공중의 물고기에 자동으로 명중한다. 도둑갈매기는 가까이 탭하면 쏜다.</small></div><button data-aa="1" class="${on?'on':''}">${on?'켜짐':'꺼짐'}</button></div><div class="foot"><button id="setClose">닫기 (O)</button></div>`;
+}
+const toggleSettings=()=>openPanel('settings');
+RENDER.settings=()=>renderSettings();
 RENDER.shop=()=>renderShop();RENDER.maps=()=>renderMaps();RENDER.farm=()=>renderFarm();RENDER.journal=()=>renderJournal();
 el.mapBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
@@ -1665,6 +1675,12 @@ el.mapBox.addEventListener('click',e=>{
 $('btnMap').addEventListener('click',toggleMaps);
 $('btnFarm').addEventListener('click',toggleFarm);
 $('btnJournal').addEventListener('click',toggleJournal);
+el.setBox.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('button');if(!b)return;
+  if(b.id==='setClose'){toggleSettings();return;}
+  if(b.dataset.aa){S.opt.autoAim=!S.opt.autoAim;save();renderSettings();}
+});
+$('btnSet').addEventListener('click',toggleSettings);
 el.farmBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
   const d=b.dataset,F=S.farm;
@@ -1758,6 +1774,7 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='s'||e.key==='S')toggleShop();
   else if(e.key==='f'||e.key==='F')toggleFarm();
   else if(e.key==='j'||e.key==='J')toggleJournal();
+  else if(e.key==='o'||e.key==='O')toggleSettings();
   else if(e.key==='m'||e.key==='M')$('btnSound').click();
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space')inp.down=false;});
@@ -1783,7 +1800,7 @@ function frame(ts){
 load();fillQuests();initFish();fit();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,toggleFarm,toggleJournal,mapOpen};
+window.__cf={update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
