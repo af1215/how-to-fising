@@ -319,13 +319,13 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnel:false,cores:0,coreFail:0,
-  get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
+  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnels:[false,false,false],tsel:-1,cores:0,coreFail:0,
+  get tunnel(){return this.tunnels.some(Boolean);},get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
   get catches(){return this.mp[this.map].catches;},
   get ended(){return this.mp[this.map].ended;},set ended(v){this.mp[this.map].ended=v;}};
-const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,debug:false,tab:0,jtab:0,pick:-1};
+const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,debug:false,tab:0,jtab:0,pick:-1,fmsg:''};
 const panelOpen=()=>ui.shop||ui.maps||ui.farm||ui.journal||ui.settings||ui.debug;
 const mapOpen=i=>i===0||(i>0&&i<MAPS.length&&S.mp[i-1].ended);
 const zname=z=>MAPS[S.map].zones[z];
@@ -367,8 +367,9 @@ let whipT=0,spawnT=0,lastBarrierToast=-99,lastZone=0;
 
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const TUNNEL=100000;
-const chainLen=()=>S.tunnel?Math.max(120+55*S.upg.len,480):120+55*S.upg.len;
+const TUNNEL=100000,TUNNEL_X=W-28,TUNNEL_CX=W-14;
+const tunnelReach=()=>{for(let z=2;z>=0;z--)if(S.tunnels[z])return [220,300,480][z];return 0;};
+const chainLen=()=>Math.max(120+55*S.upg.len,tunnelReach());
 const strMul=()=>1+.28*S.upg.str;
 const reelPow=()=>1+.3*S.upg.reel;
 const hookR=()=>5+1.6*S.upg.hook;
@@ -384,7 +385,7 @@ const dbg={on:false,speed:1,god:false,msg:''};
 try{if(localStorage.getItem('chainfish_dbg_v1')==='1')dbg.on=true;}catch(e){}
 
 let reloading=false;
-function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnel:S.tunnel,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
+function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnels:S.tunnels,tsel:S.tsel,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
 function save(){if(reloading)return;try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch(e){}cloud.dirty=true;}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
@@ -419,7 +420,9 @@ function load(){
     if(Array.isArray(d.quests))S.quests=d.quests.slice(0,3).filter(q=>q&&QTYPES.includes(q.t)).map(q=>({t:q.t,sp:typeof q.sp==='string'?q.sp:'',goal:Math.max(1,num(q.goal)),p:Math.max(0,num(q.p)),gold:Math.max(0,num(q.gold)),pc:clamp(num(q.pc),0,1)}));
     if(Array.isArray(d.glv))for(let i=0;i<ALLG.length;i++)S.glv[i]=clamp(Math.round(num(d.glv[i])),0,maxLv(i));
     S.dbgUsed=!!d.dbg;
-    S.tunnel=!!d.tunnel;S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
+    if(Array.isArray(d.tunnels))for(let i=0;i<3;i++)S.tunnels[i]=!!d.tunnels[i];else if(d.tunnel)S.tunnels=[true,true,true];
+    S.tsel=clamp(Math.round(num(d.tsel)),-1,2);
+    S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
     if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
       S.farm.pens=clamp(Math.round(num(d.farm.pens))||2,2,6);
@@ -833,10 +836,17 @@ function cast(){
   const sp=Math.hypot(vx,vy),MAX=300;if(sp>MAX){vx*=MAX/sp;vy*=MAX/sp;}
   hk.st='fly';hk.x=ANCHOR.x;hk.y=ANCHOR.y;hk.vx=vx;hk.vy=vy;inp.lock=true;sfx('cast');
 }
-function startDive(z){
-  if(!S.tunnel||hk.st!=='sink'||!(z>=0&&z<S.unlocked))return;
+function startDive(z,auto){
+  if(hk.st!=='sink'||!(z>=0&&z<3)||!S.tunnels[z]||z>=S.unlocked)return;
+  if(!auto)S.tsel=z;
   hk.dive=WATER+(ZONES[z].a+ZONES[z].b)/2;hk.stun=0;sfx('cast');
-  toast(`터널 이동 → ${z+1}층 ${zname(z)}`,1400);
+  toast(`터널 ${auto?'진입':'이동'} → ${z+1}층 ${zname(z)}`,1400);
+}
+/* 오른쪽 끝(터널 입구)에 던지면 선택한 층(없으면 가장 깊은 층)으로 자동 진입 */
+function autoTunnel(){
+  const zs=[0,1,2].filter(z=>S.tunnels[z]&&z<S.unlocked);
+  if(!zs.length)return;
+  startDive(zs.includes(S.tsel)?S.tsel:zs[zs.length-1],true);
 }
 function constrainHook(h){
   const L=chainLen();const dx=h.x-ANCHOR.x,dy=h.y-ANCHOR.y,d=Math.hypot(dx,dy);
@@ -1096,17 +1106,18 @@ function updateHook(dt){
       h.vy+=G_AIR*dt;h.x+=h.vx*dt;h.y+=h.vy*dt;
       if(h.x<3){h.x=3;h.vx=Math.abs(h.vx)*.3;}
       if(h.x>W-3){h.x=W-3;h.vx=-Math.abs(h.vx)*.3;}
-      if(h.y>=WATER){h.y=WATER;splash(h.x,WATER,12);sfx('splash');h.st='sink';h.vx*=.35;h.vy=Math.max(25,h.vy*.2);}
+      if(h.y>=WATER){h.y=WATER;splash(h.x,WATER,12);sfx('splash');h.st='sink';h.vx*=.35;h.vy=Math.max(25,h.vy*.2);if(h.x>=TUNNEL_X)autoTunnel();}
       break;
     case'sink':{
       if(h.stun>0)h.stun-=dt;
       const stn=h.stun>0,hd=hold&&!stn;
-      if(!stn)h.vx+=(inp.sx-h.x)*2.4*dt;
+      if(!stn&&h.dive==null)h.vx+=(inp.sx-h.x)*2.4*dt;
       if(ev.storm>0)h.vx+=Math.sin(S.t*1.7)*34*dt;
       h.vx*=Math.pow(.15,dt);h.vx=clamp(h.vx,S.tunnel?-90:-48,S.tunnel?90:48);
       if(hd)h.dive=null;
       if(h.dive!=null){
         const dir=Math.sign(h.dive-h.y)||1;h.y+=dir*260*dt;h.vy=0;
+        h.x+=clamp(TUNNEL_CX-h.x,-300*dt,300*dt);h.vx=0;
         if(Math.random()<dt*30)bubble(h.x,h.y);
         if(dir*(h.dive-h.y)<=0){h.y=h.dive;h.dive=null;h.vy=42;}
       }
@@ -1118,7 +1129,7 @@ function updateHook(dt){
       if(h.st==='sink'){
         constrainHook(h);
         if(h.y>WATER+3&&Math.random()<dt*6)bubble(h.x,h.y);
-        checkHit();if(h.dive==null)checkObs();
+        if(h.dive==null){checkHit();checkObs();}
       }
       break;}
     case'hooked':fight(dt,hold);break;
@@ -1508,6 +1519,25 @@ function drawWeather(){
   }
 }
 
+function drawTunnel(){
+  const X0=W-22,X1=W-6,mid=(X0+X1)/2;
+  const any=S.tunnels.some(Boolean);
+  for(let z=0;z<3;z++){
+    const y0=z===0?WATER:WATER+ZONES[z].a-2,y1=WATER+ZONES[z].b;
+    if(y1<cam.y-10||y0>cam.y+H+10)continue;
+    const own=S.tunnels[z];
+    ctx.globalAlpha=own?1:.3;
+    rect(X0,y0,X1-X0,y1-y0,own?'#3a4658':'#1c2432');
+    rect(X0,y0,2,y1-y0,own?'#8fa3bd':'#3a4a60');rect(X1-2,y0,2,y1-y0,own?'#8fa3bd':'#3a4a60');
+    for(let y=y0+6;y<y1;y+=14)rect(X0+2,y,X1-X0-4,1,own?'#5a6a80':'#2a3548');
+    if(own)for(let y=y0+10;y<y1;y+=28)rect(X0+6,y,4,2,((S.t*2+y)|0)%2?'#7ffff0':'#3aa8a0');
+    ctx.globalAlpha=1;
+    bitText(String(z+1),mid,Math.round((y0+y1)/2)-2,own?'#7ffff0':'#6a7a90');
+  }
+  rect(X0-6,WATER-10,28,2,'#7a8aa0');rect(X0-6,WATER-10,2,10,'#7a8aa0');rect(X1+4,WATER-10,2,10,'#7a8aa0');
+  rect(X0-4,WATER-8,24,1,any?(((S.t*3)|0)%2?'#7ffff0':'#2a8a80'):'#3a4658');
+  for(let i=0;i<4;i++)rect(mid-3+i,WATER-6+i,7-i*2,1,any?'#7ffff0':'#4a5668');
+}
 function drawBarriers(){
   for(let i=0;i<2;i++){
     if(S.unlocked>i+1)continue;
@@ -1524,7 +1554,7 @@ function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
   const sh=S.shake>.1?S.shake:0,ox=sh?Math.round(rnd(-sh,sh)):0,oy=sh?Math.round(rnd(-sh,sh)):0;
   ctx.translate(ox,-Math.round(cam.y)+oy);
-  drawSky();drawIsland();drawWater();drawSeabed();drawBarriers();drawPens();drawObs();
+  drawSky();drawIsland();drawWater();drawSeabed();drawBarriers();drawTunnel();drawPens();drawObs();
   for(const f of fishes)if(f.st!=='air'&&f.y>cam.y-60&&f.y<cam.y+H+60)drawFish(f);
   if(hk.st!=='idle'){
     const tn=hk.st==='hooked'?hk.tension:0;
@@ -1559,7 +1589,7 @@ function toast(msg,ms){
 }
 function hintText(){
   switch(hk.st){
-    case'idle':return'눌러서 사슬 던지기 (물 쪽을 겨냥!)';
+    case'idle':return'눌러서 사슬 던지기 (물 쪽을 겨냥!)'+(S.tunnel?' · 오른쪽 끝 = 터널 입구':'');
     case'fly':return'';
     case'sink':return'꾹 누르면 감아올림 · 좌우로 움직여 조종 · 물고기에 닿으면 걸린다';
     case'hooked':{const f=hk.fish,p=f.phase;if(f.puff>0)return'복어가 부풀었다! 감아도 소용없어, 놓아!';if(f.biteT>0||(f.biteAt>0&&f.phT<=f.biteAt+.45))return'상어가 문다! 놓아!';return p==='calm'?'누르고 있어! 감아서 체력을 깎아라':p==='warn'?'놓아! 곧 날뛴다!':'놓고 버텨! 장력을 낮춰라';}
@@ -1593,10 +1623,10 @@ function updateHud(){
     setText('tnote',el.tnote,hk.tension>75?'위험!':'');
   }
   setText('hint',el.hint,hintText());
-  const tv=S.tunnel&&hk.st==='sink'?S.unlocked:0,tkey=tv+':'+S.map;
+  const tz=hk.st==='sink'?[0,1,2].filter(z=>S.tunnels[z]&&z<S.unlocked):[],tkey=tz.join('')+':'+S.map+':'+S.tsel;
   if(cache.tkey!==tkey){
-    cache.tkey=tkey;const tn=$('tunnel');tn.style.display=tv?'flex':'none';
-    tn.innerHTML=tv?`<small>터널 (1~${tv}키)</small>`+Array.from({length:tv},(_,z)=>`<button data-z="${z}">${z+1}층 ${zname(z)}</button>`).join(''):'';
+    cache.tkey=tkey;const tn=$('tunnel');tn.style.display=tz.length?'flex':'none';
+    tn.innerHTML=tz.length?`<small>터널 (층 번호 키)</small>`+tz.map(z=>`<button data-z="${z}" class="${S.tsel===z?'on':''}">${z+1}층 ${zname(z)}</button>`).join(''):'';
   }
   const rd=S.farm.list.some((p,i)=>i<S.farm.pens&&p&&penLeft(p)<=0);
   setText('bf',el.bf,'양식장 (F)'+(rd?' !':''));
@@ -1615,7 +1645,8 @@ function renderShop(){
       const lv=S.upg[u.k],maxed=lv>=u.max,cost=u.cost[lv];
       h+=`<div class="row"><div><b>${u.name}</b> <i>Lv ${lv}/${u.max}</i><br><small>${u.desc} · ${u.eff(lv)}${maxed?'':' → '+u.eff(lv+1)}</small></div><button data-k="${u.k}" ${maxed||S.gold<cost?'disabled':''}>${maxed?'MAX':cost+' G'}</button></div>`;
     }
-    h+=`<div class="row"><div><b>터널</b> ${S.tunnel?'<i class="owned">보유</i>':''}<br><small>물속 터널로 개방한 층까지 곧장 이동 (1~3키 / 화면 버튼) · 옆 이동 속도 증가 · 사슬 길이 제한 없음</small></div><button data-tunnel="1" ${S.tunnel||S.gold<TUNNEL?'disabled':''}>${S.tunnel?'구매 완료':TUNNEL+' G'}</button></div>`;
+    h+=`<div class="row"><div><b>터널 (화면 오른쪽 끝)</b><br><small>층마다 ${TUNNEL} G. 갈고리를 오른쪽 끝(터널 입구)에 던지면 자동으로 들어가 선택한 층까지 곧장 간다. 층 선택은 1~3키/버튼. 사슬 길이 제한 완화 · 옆 이동 속도 증가</small></div></div>`;
+    for(let z=0;z<3;z++)h+=`<div class="row"><div><b>${z+1}층 터널</b> ${S.tunnels[z]?'<i class="owned">설치됨</i>':''}<br><small>${MAPS[S.map].zones[z]} 구역까지</small></div><button data-tunnel="${z}" ${S.tunnels[z]||S.gold<TUNNEL?'disabled':''}>${S.tunnels[z]?'설치 완료':TUNNEL+' G'}</button></div>`;
     h+=`<div class="gamble">도박 (성공 45%, 두 배): <button data-b="10">10</button><button data-b="50">50</button><button data-b="100">100</button><button data-b="all">올인</button></div>`;
   }else if(ui.tab===1){
     h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.<br>강화: 레벨당 보너스 +20%·조준 범위 증가, Lv3부터 코어가 필요하고 제작 총은 Lv5에 채찍 +1. (제작 총 최대 Lv5, 전리품 총 최대 Lv3) · 코어 ${S.cores}개</small>`;
@@ -1654,7 +1685,7 @@ function openPanel(k){
   if(cur&&cur!==k)return;
   ui[k]=!ui[k];$(k).classList.toggle('on',ui[k]);
   if(ui[k])RENDER[k]();
-  if(k==='farm')ui.pick=-1;
+  if(k==='farm'){ui.pick=-1;ui.fmsg='';}
   inp.down=false;inp.pressed=false;
 }
 const toggleShop=()=>openPanel('shop'),toggleMaps=()=>openPanel('maps'),toggleFarm=()=>openPanel('farm'),toggleJournal=()=>openPanel('journal');
@@ -1683,6 +1714,7 @@ const farmSig=()=>S.farm.list.map((p,i)=>i<S.farm.pens&&p?(penLeft(p)<=0?'r':'g'
 function renderFarm(){
   const F=S.farm,known=TYPES.concat(BOSSES).filter(t=>S.cx[t.name]);
   let h=`<h2>양식장 <span style="font-size:.8em">${S.gold} G</span></h2>`;
+  if(ui.fmsg)h+=`<div class="gamble" style="color:#ffd23f;font-size:1.05em">${esc(ui.fmsg)}</div>`;
   h+=`<div class="row"><div><b>돌연변이 코어 ${S.cores}개</b><br><small>양식 중인 물고기에 주입하면 돌연변이로 자란다 (수확가 2.2~3배). 성공 확률 ${Math.round(coreRate()*100)}% (연속 실패 ${S.coreFail}/10, 10연패 시 확정) · 실패하면 코어 소멸. 난파선·보스·돌연변이 낚시로 얻는다.</small></div></div>`;
   h+=`<small>도감에 등록된 물고기만 입식할 수 있다. 시간이 지나면 자라고, 사료를 주면 빨라진다(최대 3번). 창을 닫아도, 게임을 꺼도 계속 자란다. 수확하면 판매가의 약 1.3배! 처치한 보스(★)도 입식할 수 있다(오래 걸리고 비싸지만 수확가는 판매가 1배).</small>`;
   for(let i=0;i<F.pens;i++){
@@ -1695,7 +1727,7 @@ function renderFarm(){
       const t=spInfo(p.sp),left=penLeft(p),ready=left<=0,pct=Math.max(0,Math.min(100,Math.round((1-left/p.T)*100)));
       const pm=p.mut?MUTS.find(m=>m.k===p.mut):null,mtag=pm?` <i class="bp">[${pm.name}]</i>`:'',ev2=Math.round(harvVal(t)*(pm?pm.val:1));
       if(ready)h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="owned">수확 가능!</i><br><small>예상 수확 ≈ ${ev2} G</small></div><button data-harv="${i}">수확</button></div>`;
-      else h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="bp">성장 ${pct}% · <span data-tm="${i}">${fmtT(left)}</span></i><br><small>사료 ${p.feeds}/3 · 수확 ≈ ${ev2} G</small><div class="pbar"><i style="width:${pct}%"></i></div></div><div class="btns"><button data-core="${i}" ${p.mut||S.cores<1?'disabled':''}>${p.mut?'변이 완료':'코어 주입 '+Math.round(coreRate()*100)+'%'}</button><button data-feed="${i}" ${p.feeds>=3||S.gold<feedCost(t)?'disabled':''}>사료 ${feedCost(t)} G</button></div></div>`;
+      else h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="bp">성장 ${pct}% · <span data-tm="${i}">${fmtT(left)}</span></i><br><small>사료 ${p.feeds}/3 · 수확 ≈ ${ev2} G</small><div class="pbar"><i style="width:${pct}%"></i></div></div><div class="btns"><button data-core="${i}" ${p.mut||S.cores<1?'disabled':''}>${p.mut?'변이 완료':S.cores<1?'코어 없음':'코어 주입 '+Math.round(coreRate()*100)+'%'}</button><button data-feed="${i}" ${p.feeds>=3||S.gold<feedCost(t)?'disabled':''}>사료 ${feedCost(t)} G</button></div></div>`;
     }
   }
   if(F.pens<6)h+=`<div class="row"><div><b>가두리 확장</b><br><small>${F.pens+1}번째 가두리 추가</small></div><button data-exp="1" ${S.gold<PEN_COST[F.pens-2]?'disabled':''}>${PEN_COST[F.pens-2]} G</button></div>`;
@@ -1842,6 +1874,7 @@ function dbgDo(a){
     case'maps':for(const m of S.mp){m.unlocked=3;m.bossDone.fill(true);m.extra.fill(true);m.ended=true;}if(hk.st==='idle')initFish();else initObs();break;
     case'cx':for(const t of TYPES.concat(BOSSES))if(!S.cx[t.name])S.cx[t.name]={n:1,best:t.val};for(const m of MUTS)S.mutSeen[m.k]=true;break;
     case'farm':S.farm.pens=6;for(const p of S.farm.list)if(p)p.t0=Date.now()-p.T*1000-1000;break;
+    case'tun':S.tunnels=[true,true,true];break;
     case'storm':ev.storm=35;break;
     case'night':S.t=DAY*.5;break;
     case'day':S.t=0;break;
@@ -1855,7 +1888,7 @@ function dbgDo(a){
   save();renderDebug();
 }
 function renderDebug(){
-  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
+  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['tun','터널 전부 설치'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
   let h=`<h2>디버그</h2><small>테스트용이에요. 치트를 쓴 세이브에는 표시가 남아요.</small><div class="pick">${L.map(([a,t])=>`<button data-dg="${a}">${t}</button>`).join('')}</div>`;
   h+=`<div style="text-align:left"><b>보스 소환 (${MAPS[S.map].name})</b></div><div class="pick">${BOSSES.map((x,i)=>x.m===S.map?`<button data-dgb="${i}" class="${x.extra?'':'boss'}">${x.name}</button>`:'').join('')}</div>`;
   h+=`<div class="foot"><button id="dbgClose">닫기</button></div>`;
@@ -1945,7 +1978,11 @@ el.farmBox.addEventListener('click',e=>{
     if(p&&t&&p.feeds<3&&penLeft(p)>0&&S.gold>=feedCost(t)){S.gold-=feedCost(t);p.feeds++;p.t0-=p.T*150;sfx('sell');save();renderFarm();}
     return;
   }
-  if(d.core!==undefined){if(useCore(parseInt(d.core,10)))save();renderFarm();return;}
+  if(d.core!==undefined){
+    const i=parseInt(d.core,10),r=useCore(i),p=F.list[i];
+    ui.fmsg=r===1?`★ 성공! ${p.sp}이(가) ${MUTS.find(m=>m.k===p.mut).name} 돌연변이가 됐어요`:r===-1?`✖ 실패… 코어가 사라졌어요 (연속 실패 ${S.coreFail}/10 · 다음 확률 ${Math.round(coreRate()*100)}%)`:(S.cores<1?'코어가 없어요':'지금은 주입할 수 없어요 (이미 변이했거나 다 자랐어요)');
+    if(r)save();renderFarm();return;
+  }
   if(d.harv!==undefined){if(harvest(parseInt(d.harv,10)))renderFarm();return;}
   if(d.exp){
     const c=PEN_COST[F.pens-2];
@@ -1987,7 +2024,8 @@ el.shopBox.addEventListener('click',e=>{
     return;
   }
   if(b.dataset.tunnel!==undefined){
-    if(!S.tunnel&&S.gold>=TUNNEL){S.gold-=TUNNEL;S.tunnel=true;sfx('craft');toast('터널 개통! 사슬이 물속 터널을 지난다 (1~3키)',3200);save();renderShop();}
+    const z=parseInt(b.dataset.tunnel,10);
+    if(z>=0&&z<3&&!S.tunnels[z]&&S.gold>=TUNNEL){S.gold-=TUNNEL;S.tunnels[z]=true;if(S.tsel<0||S.tsel<z)S.tsel=z;sfx('craft');toast(`${z+1}층 터널 개통! 오른쪽 끝에 던지면 들어간다`,3200);save();renderShop();}
     return;
   }
   if(b.dataset.k){
