@@ -46,6 +46,7 @@ button.sub{background:#2a2f40;border-color:#69708a;font-size:.8em}
 .card h2{margin:.1em 0 .5em;color:var(--gold)}
 .card ul{text-align:left;font-size:.82em;color:#cfe9ff;padding-left:1.3em;margin:.6em 0 1em}
 .row{display:flex;justify-content:space-between;align-items:center;gap:1em;text-align:left;padding:.4em 0;border-bottom:.1em dashed #2c4268}
+.row.sub{padding:.25em 0 .25em 1em;border-bottom:none;background:rgba(255,255,255,.03)}
 .row small{color:#9fc4e6}
 .row i{color:#9fe8b0;font-style:normal;font-size:.85em}
 .gamble{margin-top:.8em;font-size:.9em}
@@ -112,7 +113,6 @@ input{font:inherit;color:#fff;background:#0c1630;border:.15em solid #3a4f78;padd
     </div>
 
     <div id="toasts"></div>
-    <div id="tunnel" class="panel"></div>
     <div id="cutin"><b id="cutName"></b><small id="cutSub"></small></div>
     <div id="quip" class="panel"></div>
     <div id="hint" class="panel" style="background:none;border:none;box-shadow:none"></div>
@@ -319,7 +319,7 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnels:[false,false,false],tsel:-1,cores:0,coreFail:0,
+  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),att:ALLG.map(()=>''),gcond:ALLG.map(()=>100),gtune:ALLG.map(()=>0),gbar:ALLG.map(()=>100),gbolt:ALLG.map(()=>100),gdirt:ALLG.map(()=>0),gtuneM:ALLG.map(()=>.1),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnels:[false,false,false],tsel:-1,cores:0,coreFail:0,baits:{worm:0,shine:0,mut:0,gold:0,live:0},bait:'',ship:{hold:0,coat:0,farm:0,lamp:0,charm:0,crew:0},paint:0,paints:[true,false,false,false,false],lastT:0,crewAcc:0,
   get tunnel(){return this.tunnels.some(Boolean);},get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
@@ -345,21 +345,77 @@ function targetGun(){
   return -1;
 }
 const GSCALE=['sell','wb','perf','tn','boss','pw'];
-const gv=k=>{const g=gun();if(!g)return 0;let v=g[k]!=null?g[k]:0;const L=S.glv[S.gun]|0;if(L){if(GSCALE.includes(k))v*=1+.2*L;else if(k==='whips'&&L>=5)v+=1;}return v;};
-const gr=()=>{const g=gun();return g?(g.r||12)+1.5*(S.glv[S.gun]|0):0;};
+const cf=c=>c>=50?1:.6+.8*c/100;
+const condF=i=>cf(S.gcond[i]);
+const dirtF=i=>1-.2*S.gdirt[i]/100;
+const tuneF=i=>S.gtune[i]>0?1+S.gtuneM[i]:1;
+const gmul=i=>condF(i)*dirtF(i)*(S.att[i]==='barrel'?1.12:1)*tuneF(i);
+const gv=k=>{const g=gun();if(!g)return 0;let v=g[k]!=null?g[k]:0;const L=S.glv[S.gun]|0;if(L){if(GSCALE.includes(k))v*=1+.2*L;else if(k==='whips'&&L>=5)v+=1;}if(GSCALE.includes(k))v*=gmul(S.gun);if(k==='whips'&&S.att[S.gun]==='mag')v+=1;return v;};
+const gr=()=>{const g=gun();return g?((g.r||12)+1.5*(S.glv[S.gun]|0))*(S.att[S.gun]==='scope'?1.3:1)*cf(S.gbar[S.gun])*dirtF(S.gun)*tuneF(S.gun):0;};
 /* 총 강화: 레벨당 보너스 +20%, 조준 범위 +1.5, 제작 총 Lv5 채찍 +1. Lv3부터 코어 필요 */
-const maxLv=k=>k<GUNS.length?5:3;
-const UPM=[1,2.5,5,9,15];
+const maxLv=k=>k<GUNS.length?8:6;
+const UPM=[1,2.5,5,9,15,24,38,60];
 const baseUp=k=>k<GUNS.length?GUNS[k].cost*2:([1500,6000,24000][Math.floor((k-GUNS.length)/6)]||24000);
-const upCost=k=>Math.round(baseUp(k)*UPM[Math.min(4,S.glv[k]|0)]);
+const upCost=k=>Math.round(baseUp(k)*UPM[Math.min(7,S.glv[k]|0)]);
 const upCores=k=>(S.glv[k]|0)>=2?(S.glv[k]|0)-1:0;
+const ATT={scope:{n:'조준경',d:'조준 반경 +30%'},barrel:{n:'강화 총열',d:'총 능력치 +12%'},mag:{n:'확장 탄창',d:'채찍 횟수 +1'}};
+const careCost=k=>Math.round(baseUp(k)*.08*(1+.3*(S.glv[k]|0)));
+const attCost=k=>baseUp(k)*3;
+function careGun(k){
+  if(!(k>=0&&k<ALLG.length)||!S.guns[k])return false;
+  const c=careCost(k);
+  if(S.gold<c){toast('골드가 부족해요');return false;}
+  S.gold-=c;S.gcond[k]=100;S.gtune[k]=40;S.gtuneM[k]=.1;sfx('craft');toast(ALLG[k].name+' 총몸 정비 완료! 컨디션 100% · 40발 동안 +10%',2600);save();return true;
+}
+function setAtt(k,a){
+  if(!(k>=0&&k<ALLG.length)||!S.guns[k]||!ATT[a]||S.att[k]===a)return false;
+  const c=attCost(k);
+  if(S.gold<c){toast('골드가 부족해요');return false;}
+  S.gold-=c;S.att[k]=a;sfx('craft');toast(ALLG[k].name+'에 '+ATT[a].n+' 장착',2200);save();return true;
+}
+function wearGun(){
+  const k=S.gun;if(k<0)return;
+  const before=S.gcond[k],dm=1+S.gdirt[k]/200;S.gcond[k]=Math.max(0,before-1.2*dm);S.gbar[k]=Math.max(0,S.gbar[k]-.8*dm);S.gbolt[k]=Math.max(0,S.gbolt[k]-.9*dm);
+  const bd=S.gdirt[k];S.gdirt[k]=Math.min(100,bd+1.5);if(bd<60&&S.gdirt[k]>=60){toast('총이 더러워졌다! 불발이 날 수 있다. 정비소에서 청소하자',3200);save();}
+  if(S.gtune[k]>0)S.gtune[k]--;
+  if(before>=50&&S.gcond[k]<50){toast('총이 낡았다! 성능이 떨어진다. 상점에서 손질하자',3200);save();}
+  else if(before>=15&&S.gcond[k]<15){toast('총이 거의 고장났다! 손질이 필요하다',3200);save();}
+}
+const OILS=[{n:'일반 윤활유',mul:.03,shots:20,b:.05},{n:'고급 윤활유',mul:.1,shots:40,b:.10},{n:'특제 윤활유',mul:.3,shots:60,b:.15}];
+const PARTS={bar:{n:'총열',f:.5,a:'gbar'},bolt:{n:'노리쇠',f:.4,a:'gbolt'}};
+const partCost=(k,p)=>Math.round(baseUp(k)*PARTS[p].f);
+function repairPart(k,p){
+  if(!(k>=0&&k<ALLG.length)||!S.guns[k]||!PARTS[p])return false;
+  const c=partCost(k,p);if(S.gold<c){toast('골드가 부족해요');return false;}
+  S.gold-=c;S[PARTS[p].a][k]=100;sfx('craft');toast(ALLG[k].name+' '+PARTS[p].n+' 교체 완료',2000);save();return true;
+}
+let care=null; // 청소 미니게임 상태
+function cleanStart(k){if(!(k>=0&&k<ALLG.length)||!S.guns[k])return false;care={k,step:'wipe',n:0,t0:0,q:0};return true;}
+function cleanWipe(){
+  if(!care||care.step!=='wipe')return;
+  const now=Date.now();if(!care.t0)care.t0=now;
+  if(now-care.t0<=4000)care.n++;
+  if(care.n>=20||now-care.t0>4000)cleanWipeEnd();
+}
+function cleanWipeEnd(){
+  if(!care||care.step!=='wipe')return;
+  care.q=care.n>=20?3:care.n>=12?2:1;care.step='oil';sfx('bp');
+}
+function cleanOil(i){
+  if(!care||care.step!=='oil'||!OILS[i])return false;
+  const k=care.k,o=OILS[i],c=Math.round(baseUp(k)*o.mul);
+  if(S.gold<c){toast('골드가 부족해요');return false;}
+  S.gold-=c;S.gdirt[k]=0;S.gtune[k]=o.shots;S.gtuneM[k]=o.b*(care.q===3?1:care.q===2?.8:.5);
+  care.step='done';care.res=care.q===3?'완벽한 정비!':care.q===2?'깔끔하게 닦았다':'대충 닦았다';
+  sfx('craft');toast(ALLG[k].name+' 정비 완료! '+o.shots+'발 동안 +'+Math.round(S.gtuneM[k]*100)+'%',2600);save();return true;
+}
 function upgradeGun(k){
   if(!(k>=0&&k<ALLG.length)||!S.guns[k]||S.glv[k]>=maxLv(k))return false;
   const c=upCost(k),n=upCores(k);
   if(S.gold<c||S.cores<n){toast(S.cores<n?'코어가 부족해요':'골드가 부족해요');return false;}
   S.gold-=c;S.cores-=n;S.glv[k]++;sfx('craft');toast(`${ALLG[k].name} 강화 성공! Lv ${S.glv[k]}`,2600);save();return true;
 }
-const hk={st:'idle',x:ANCHOR.x,y:ANCHOR.y,vx:0,vy:0,fish:null,tension:0,stun:0,dive:null};
+const hk={st:'idle',x:ANCHOR.x,y:ANCHOR.y,vx:0,vy:0,fish:null,tension:0,stun:0,dive:null,tun:false};
 const inp={down:false,pressed:false,lock:false,sx:ANCHOR.x+70,sy:WATER+30};
 const cam={y:0};
 const fishes=[],parts=[],floats=[];
@@ -368,12 +424,63 @@ let whipT=0,spawnT=0,lastBarrierToast=-99,lastZone=0;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const TUNNEL=100000,TUNNEL_X=W-28,TUNNEL_CX=W-14;
-const tunnelReach=()=>{for(let z=2;z>=0;z--)if(S.tunnels[z])return [220,300,480][z];return 0;};
+const tunnelZ=()=>{let z=-1;for(let i=0;i<3&&S.tunnels[i];i++)z=i;return z;}; // 위에서부터 이어서 산 가장 깊은 층
+const tunnelBottom=()=>{const z=Math.min(tunnelZ(),S.unlocked-1);return z<0?0:Math.min(WATER+ZONES[z].b-6,limitY());};
+const tunnelReach=()=>{const b=tunnelBottom();return b?Math.hypot(TUNNEL_CX-ANCHOR.x,b-ANCHOR.y)+30:0;};
 const chainLen=()=>Math.max(120+55*S.upg.len,tunnelReach());
 const strMul=()=>1+.28*S.upg.str;
 const reelPow=()=>1+.3*S.upg.reel;
-const hookR=()=>5+1.6*S.upg.hook;
-const luckMul=()=>1+.15*S.upg.luck+gv('sell');
+/* ---------- 배 개조 (골드 싱크) ---------- */
+const SHIP=[
+ {k:'hold',name:'어창 증설',base:30000,max:10,desc:'낚은 물고기 값',eff:l=>'+'+4*l+'%'},
+ {k:'coat',name:'코팅 사슬',base:40000,max:10,desc:'장력이 오르는 속도',eff:l=>'-'+(2.5*l)+'%'},
+ {k:'farm',name:'양식 설비',base:50000,max:10,desc:'양식 성장 시간 / 수확가',eff:l=>'-'+4*l+'% / +'+4*l+'%'},
+ {k:'lamp',name:'탐조등',base:60000,max:10,desc:'돌연변이 출현 확률',eff:l=>'+'+(1.2*l).toFixed(1)+'%p'},
+ {k:'charm',name:'행운 부적',base:80000,max:10,desc:'황금 물고기 출현 확률',eff:l=>'+'+(l*12)+'%'},
+ {k:'crew',name:'선원 고용',base:100000,max:10,desc:'자동 수입 (게임 켜 둔 동안 + 꺼 둔 동안 최대 8시간)',eff:l=>crewRate(l)+' G/분'}
+];
+const shipCost=(u,l)=>Math.round(u.base*Math.pow(2.2,l));
+const crewRate=l=>Math.round(l*400*(1+S.map*3)*(1+.15*l));
+const shipTn=()=>.025*S.ship.coat;
+const PAINTS=[
+ {n:'기본 목선',cost:0,c:['#8a5428','#b4763a','#6e4120','#55321a']},
+ {n:'홍해',cost:300000,c:['#b02a2a','#e05a4a','#7a1a1a','#541212']},
+ {n:'검은 진주',cost:1500000,c:['#2a2d38','#5a6078','#1c1e28','#12131a']},
+ {n:'황금 선체',cost:10000000,c:['#c8962a','#ffe27a','#9a6e1a','#6e4a10']},
+ {n:'무지개',cost:50000000,c:null}
+];
+const paintCols=()=>{const p=PAINTS[S.paint];if(p.c)return p.c;const h=(S.t*80)%360;return [0,1,2,3].map(i=>'hsl('+((h+i*40)%360)+',70%,'+(58-i*8)+'%)');};
+const BAITS=[
+  {k:'worm',name:'지렁이',cost:20,desc:'이번 던지기 동안 갈고리 판정 +35%'},
+  {k:'shine',name:'반짝 미끼',cost:60,desc:'이번에 낚는 물고기 값 +40%'},
+  {k:'mut',name:'변이 미끼',cost:200,desc:'낚은 물고기가 40% 확률로 돌연변이'},
+  {k:'gold',name:'황금 미끼',cost:500,desc:'낚은 물고기가 12% 확률로 황금 물고기'},
+  {k:'live',name:'활어 미끼',cost:0,desc:'양식 물고기로만 만든다. 판정 +25%, 값 +25%, 돌연변이 25%'}
+];
+const baitDef=k=>BAITS.find(b=>b.k===k);
+let castBait='';
+const hookR=()=>(5+1.6*S.upg.hook)*(castBait==='worm'?1.35:castBait==='live'?1.25:1);
+function useBait(){
+  castBait='';
+  if(S.bait&&S.baits[S.bait]>0){castBait=S.bait;S.baits[S.bait]--;if(S.baits[S.bait]<=0){const nx=BAITS.find(b=>S.baits[b.k]>0);S.bait=nx?nx.k:'';}save();}
+}
+function cycleBait(){
+  const have=BAITS.filter(b=>S.baits[b.k]>0);
+  if(!have.length){toast('미끼가 없다. 상점 미끼 탭에서 살 수 있어요');return;}
+  const i=have.findIndex(b=>b.k===S.bait);S.bait=have[(i+1)%have.length].k;sfx('bp');toast('미끼: '+baitDef(S.bait).name+' x'+S.baits[S.bait],1400);save();
+}
+function makeGoldFish(f){
+  f.gold=1;f.name='황금 '+f.d.name;f.c='#ffcf2a';f.b='#fff2a8';f.val=Math.max(300,Math.round(f.d.val*12));
+  f.maxSt=f.stam=+(f.d.st*1.2+3).toFixed(2);f.pw=Math.max(f.pw*1.2,.8);f.thrDur=.7+f.pw*.35;
+}
+function applyBait(f){
+  const b=castBait;if(!b||f.boss||f.chest)return;
+  if(b==='shine')f.bonus+=.4;
+  if(b==='live')f.bonus+=.25;
+  if((b==='mut'&&Math.random()<.4||b==='live'&&Math.random()<.25)&&!f.mut&&!f.gold){applyMut(f,MUTS[(Math.random()*MUTS.length)|0]);toast('미끼 효과! 돌연변이가 걸렸다',1800);}
+  if(b==='gold'&&!f.gold&&Math.random()<.12){if(f.mut){f.mut=null;}makeGoldFish(f);toast('미끼 효과! 황금 물고기가 걸렸다',1800);}
+}
+const luckMul=()=>1+.15*S.upg.luck+gv('sell')+.04*S.ship.hold;
 const maxWhips=()=>3+gv('whips');
 const limitY=()=>S.unlocked<2?BARRIERS[0]-3:S.unlocked<3?BARRIERS[1]-3:SEABED-4;
 const obs=[];
@@ -385,7 +492,7 @@ const dbg={on:false,speed:1,god:false,msg:''};
 try{if(localStorage.getItem('chainfish_dbg_v1')==='1')dbg.on=true;}catch(e){}
 
 let reloading=false;
-function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnels:S.tunnels,tsel:S.tsel,cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
+function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnels:S.tunnels,tsel:S.tsel,att:S.att,gcond:S.gcond,gtune:S.gtune,gbar:S.gbar,gbolt:S.gbolt,gdirt:S.gdirt,gtuneM:S.gtuneM,baits:S.baits,bait:S.bait,ship:S.ship,paint:S.paint,paints:S.paints,lastT:Date.now(),cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
 function save(){if(reloading)return;try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch(e){}cloud.dirty=true;}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
@@ -419,9 +526,22 @@ function load(){
     if(d.rec&&typeof d.rec==='object')for(const k of Object.keys(S.rec))S.rec[k]=Math.max(0,num(d.rec[k]));
     if(Array.isArray(d.quests))S.quests=d.quests.slice(0,3).filter(q=>q&&QTYPES.includes(q.t)).map(q=>({t:q.t,sp:typeof q.sp==='string'?q.sp:'',goal:Math.max(1,num(q.goal)),p:Math.max(0,num(q.p)),gold:Math.max(0,num(q.gold)),pc:clamp(num(q.pc),0,1)}));
     if(Array.isArray(d.glv))for(let i=0;i<ALLG.length;i++)S.glv[i]=clamp(Math.round(num(d.glv[i])),0,maxLv(i));
+    if(Array.isArray(d.att))for(let i=0;i<ALLG.length;i++)S.att[i]=ATT[d.att[i]]?d.att[i]:'';
+    if(Array.isArray(d.gcond))for(let i=0;i<ALLG.length;i++)S.gcond[i]=d.gcond[i]==null?100:clamp(num(d.gcond[i]),0,100);
+    if(Array.isArray(d.gtune))for(let i=0;i<ALLG.length;i++)S.gtune[i]=clamp(Math.round(num(d.gtune[i])),0,40);
+    for(const [key,def] of [['gbar',100],['gbolt',100]])if(Array.isArray(d[key]))for(let i=0;i<ALLG.length;i++)S[key][i]=d[key][i]==null?def:clamp(num(d[key][i]),0,100);
+    if(Array.isArray(d.gdirt))for(let i=0;i<ALLG.length;i++)S.gdirt[i]=clamp(num(d.gdirt[i]),0,100);
+    if(Array.isArray(d.gtuneM))for(let i=0;i<ALLG.length;i++)S.gtuneM[i]=clamp(num(d.gtuneM[i])||.1,0,.2);
     S.dbgUsed=!!d.dbg;
     if(Array.isArray(d.tunnels))for(let i=0;i<3;i++)S.tunnels[i]=!!d.tunnels[i];else if(d.tunnel)S.tunnels=[true,true,true];
+    {let hi=-1;for(let i=0;i<3;i++)if(S.tunnels[i])hi=i;for(let i=0;i<=hi;i++)S.tunnels[i]=true;}
     S.tsel=clamp(Math.round(num(d.tsel)),-1,2);
+    if(d.baits&&typeof d.baits==='object')for(const b of BAITS)S.baits[b.k]=clamp(Math.round(num(d.baits[b.k])),0,9999);
+    S.bait=BAITS.some(b=>b.k===d.bait)?d.bait:'';
+    if(d.ship&&typeof d.ship==='object')for(const u of SHIP)S.ship[u.k]=clamp(Math.round(num(d.ship[u.k])),0,u.max);
+    if(Array.isArray(d.paints))for(let i=0;i<PAINTS.length;i++)S.paints[i]=i===0||!!d.paints[i];
+    S.paint=S.paints[Math.round(num(d.paint))]?Math.round(num(d.paint)):0;
+    S.lastT=num(d.lastT);
     S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
     if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
@@ -498,7 +618,7 @@ function makeFish(d,edge,plain){
     x:edge?(dir>0?-30:W+30):rnd(20,W-20),y:rnd(y0,Math.max(y0+1,y1)),y0,y1,dir,st:'swim',
     seed:Math.random()*10,wf:rnd(1,2.5),wa:rnd(4,10),turnT:rnd(2,7),cool:0,
     phase:'calm',phT:0,whips:0,bonus:0,rot:0,tdx:1,tdy:0,mut:null,gold:0};
-  if(!plain&&!d.boss&&Math.random()<.07+.03*d.z+(S.map?.03:0)+(dark()>.5?.06:0))applyMut(f,MUTS[(Math.random()*MUTS.length)|0]);
+  if(!plain&&!d.boss&&Math.random()<.07+.03*d.z+(S.map?.03:0)+(dark()>.5?.06:0)+.012*S.ship.lamp)applyMut(f,MUTS[(Math.random()*MUTS.length)|0]);
   return f;
 }
 function applyMut(f,m){
@@ -521,7 +641,7 @@ function spawnBoss(z,extra,rem){
   if(rem){f.rematch=1;f.maxSt=f.stam=+(f.maxSt*1.4).toFixed(1);f.pw*=1.15;f.val=Math.round(f.val*1.5);f.name+=' (재도전)';}
   fishes.push(f);
   toast((extra?'⚠ 수배 보스 출현! ':'⚠ 보스 출현! ')+f.name,3200);sfx('boss');S.shake=8;
-  cutin(f.name,rem?'— 재도전 —':extra?'— 수배 보스 —':'— 보스 출현 —');quip('boss',true);
+  {const a=(BAB[def.name]||['rush'])[0];cutin(f.name,rem?'— 재도전 · '+BTTL[a]+' 자 —':'— '+BTTL[a]+' 자 · '+(BAB[def.name]||[]).map(k=>BSK[k].n).filter((v,i,ar)=>ar.indexOf(v)===i).join(' / ')+' —');}quip('boss',true);
 }
 function spawnChest(){
   const z=(Math.random()*S.unlocked)|0;
@@ -564,6 +684,7 @@ function updateFish(dt){
     f.x+=f.dir*spd*dt;
     f.y+=Math.sin(S.t*f.wf+f.seed)*f.wa*dt;
     f.y=clamp(f.y,f.y0,f.y1);
+    if(S.tunnels[0]&&f.x>TUNNEL_X-6){f.x=TUNNEL_X-6;f.dir=-1;}
     if(f.dir>0&&f.x>W+40)f.x=-40;
     if(f.dir<0&&f.x<-40)f.x=W+40;
     f.turnT-=dt;if(f.turnT<=0){f.turnT=rnd(3,8);if(Math.random()<.35)f.dir*=-1;}
@@ -572,7 +693,7 @@ function updateFish(dt){
 }
 function spawnLogic(dt){
   spawnT-=dt;if(spawnT>0)return;spawnT=1.1;
-  if(!fishes.some(f=>f.gold)&&Math.random()<.005){spawnGold();return;}
+  if(!fishes.some(f=>f.gold)&&Math.random()<.005*(1+.12*S.ship.charm)){spawnGold();return;}
   if(!fishes.some(f=>f.chest)&&Math.random()<.008){spawnChest();return;}
   for(let z=0;z<S.unlocked;z++){
     if(!S.bossDone[z]&&S.catches[z]>=NEED&&!fishes.some(f=>f.boss&&f.z===z)){spawnBoss(z);return;}
@@ -789,10 +910,10 @@ function bgm(dt){
 /* ---------- 양식장 ---------- */
 const spInfo=n=>TYPES.find(t=>t.name===n)||BOSSES.find(t=>t.name===n);
 const tierOf=t=>t.z+3*t.m;
-const growT=t=>t.boss?900+300*tierOf(t):120+60*tierOf(t);
+const growT=t=>Math.round((t.boss?900+300*tierOf(t):120+60*tierOf(t))*(1-.04*S.ship.farm));
 const fingerCost=t=>Math.max(5,Math.round(t.val*(t.boss?.4:.35)));
 const feedCost=t=>Math.max(3,Math.round(t.val*.15));
-const harvVal=t=>Math.round(t.val*(t.boss?1:1.3)*luckMul());
+const harvVal=t=>Math.round(t.val*(t.boss?1:1.3)*luckMul()*(1+.04*S.ship.farm));
 const PEN_COST=[500,1500,4000,9000];
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 const penLeft=p=>p.T-(Date.now()-p.t0)/1000;
@@ -834,20 +955,16 @@ function cast(){
   const T=.6,dx=inp.sx-ANCHOR.x,dy=(inp.sy+cam.y)-ANCHOR.y;
   let vx=dx/T,vy=(dy-.5*G_AIR*T*T)/T;
   const sp=Math.hypot(vx,vy),MAX=300;if(sp>MAX){vx*=MAX/sp;vy*=MAX/sp;}
+  useBait();
   hk.st='fly';hk.x=ANCHOR.x;hk.y=ANCHOR.y;hk.vx=vx;hk.vy=vy;inp.lock=true;sfx('cast');
 }
-function startDive(z,auto){
-  if(hk.st!=='sink'||!(z>=0&&z<3)||!S.tunnels[z]||z>=S.unlocked)return;
-  if(!auto)S.tsel=z;
-  hk.dive=WATER+(ZONES[z].a+ZONES[z].b)/2;hk.stun=0;sfx('cast');
-  toast(`터널 ${auto?'진입':'이동'} → ${z+1}층 ${zname(z)}`,1400);
+/* 터널: 오른쪽 끝에 던지면 들어간다. 놓으면 내려가고 누르면 올라간다. 나가고 싶은 깊이에서 왼쪽으로 마우스를 옮기면 그 깊이로 나간다 */
+function enterTunnel(){
+  if(hk.st!=='sink'||tunnelZ()<0||hk.tun)return;
+  hk.tun=true;hk.stun=0;hk.dive=null;sfx('cast');
+  toast('터널 진입! 원하는 깊이에서 왼쪽으로 나가자',2400);
 }
-/* 오른쪽 끝(터널 입구)에 던지면 선택한 층(없으면 가장 깊은 층)으로 자동 진입 */
-function autoTunnel(){
-  const zs=[0,1,2].filter(z=>S.tunnels[z]&&z<S.unlocked);
-  if(!zs.length)return;
-  startDive(zs.includes(S.tsel)?S.tsel:zs[zs.length-1],true);
-}
+function exitTunnel(){hk.tun=false;hk.vx=-70;hk.vy=20;sfx('splash');}
 function constrainHook(h){
   const L=chainLen();const dx=h.x-ANCHOR.x,dy=h.y-ANCHOR.y,d=Math.hypot(dx,dy);
   if(d>L){h.x=ANCHOR.x+dx/d*L;h.y=ANCHOR.y+dy/d*L;}
@@ -866,8 +983,75 @@ function checkHit(){
     if(nx*nx+ny*ny<1){hookFish(f);return;}
   }
 }
+/* 보스 개편: 보스마다 고유 기술 + 체력 3페이즈 */
+const BAB={
+ '심술 농어왕':['rush'],'전기뱀장어왕':['shock','rush'],'리바이어던':['tide','armor'],
+ '서리 도미왕':['rush','flee'],'빙하 가오리왕':['armor','shock'],'심연의 아귀 제왕':['shock','tide','armor'],
+ '가시복어 대장':['flee','armor'],'독침 쏠배감펭왕':['shock','bite3'],'대왕 백상아리':['bite3','rush'],
+ '서리 대구 사령관':['rush','armor','flee'],'빙하 복어 군주':['armor','flee','tide'],'북극 대왕 상어':['bite3','rush','shock'],
+ '용암 농어왕':['rush','shock'],'불꽃 뱀장어왕':['shock','rush'],'마그마 리바이어던':['tide','armor','shock'],
+ '재의 대장 복어':['flee','armor','shock'],'용암 가오리 군주':['armor','rush','shock'],'지옥 대왕 상어':['bite3','rush','tide','shock']
+};
+const BSK={
+ rush:{n:'연속 돌진',w:'돌진 준비!'},shock:{n:'전기 충격',w:'⚡ 충격! 놓아!'},bite3:{n:'삼연 물기',w:'물려고 한다! 놓아!'},
+ flee:{n:'도주',w:'도망친다! 감고 버텨!'},armor:{n:'방어 태세',w:'단단해졌다! 힘 빼고 기다려'},tide:{n:'해일',w:'해일! 놓고 버텨!'}
+};
+const BTTL={rush:'질주하는',shock:'번개를 두른',bite3:'굶주린',flee:'교활한',armor:'철갑의',tide:'바다를 뒤흔드는'};
+function initBoss(f){
+  const ab=BAB[f.d.name]||['rush'];
+  f.ab=ab.slice();if(f.rematch&&!f.ab.includes('rush'))f.ab.push('rush');
+  f.ph=1;f.skT=rnd(2.5,4);f.sk='';f.skW=0;f.skA=0;f.bites=0;f.biteGap=0;f.rushT=0;f.armT=0;f.tideT=0;f.fleeT=0;
+}
+function bossPhase(f){
+  const r=f.stam/f.maxSt,np=r>.66?1:r>.33?2:3;
+  if(np>f.ph){
+    f.ph=np;f.thrDur*=1.04;f.pw*=1.04;f.skT=Math.min(f.skT,.8);
+    toast(np===2?'⚠ 보스가 분노했다! (2페이즈)':'🔥 보스가 폭주한다!! (최종 페이즈)',2600);
+    sfx('boss');S.shake=Math.max(S.shake,8);spark(f.x,f.y,24,np===2?'#ffb070':'#ff5a4a');quip('boss');
+  }
+}
+function bossSkill(f,dt,hold){
+  const sm=strMul()/(1-gv('tn')-shipTn());
+  if(f.armT>0)f.armT-=dt;
+  if(f.tideT>0){
+    f.tideT-=dt;f.y+=26*dt;if(Math.random()<dt*30)bubble(f.x+rnd(-f.w/2,f.w/2),f.y);
+    if(hold)hk.tension+=16*f.pw/sm*dt;
+  }
+  if(f.fleeT>0){
+    f.fleeT-=dt;f.x+=(f.x<W/2?-1:1)*40*dt;
+    if(hold)hk.tension+=20*f.pw/sm*dt;
+    else f.stam=Math.min(f.maxSt,f.stam+f.maxSt*.05*dt);
+  }
+  if(f.bites>0){
+    f.biteGap-=dt;
+    if(f.biteGap<=0){f.bites--;f.biteGap=.75;f.biteT=.4;f.bitten=false;sfx('thrash');spark(f.x,f.y,6,'#ff6a5a');}
+  }
+  if(f.phase!=='calm'){f.sk='';f.skW=0;return;}
+  if(f.sk===''){
+    f.skT-=dt;
+    if(f.skT<=0&&f.ab.length){f.sk=f.ab[(Math.random()*f.ab.length)|0];f.skW=f.sk==='rush'?.1:.75;
+      if(f.sk!=='rush')floatTxt(f.x,f.y-f.h/2-12,BSK[f.sk].n,'#ffd23f');}
+  }else if(f.skW>0){
+    f.skW-=dt;
+    if(f.skW<=0){
+      const k=f.sk;f.sk='';f.skT=rnd(4,6.5)/(1+.25*(f.ph-1));
+      if(k==='shock'){
+        spark(f.x,f.y,14,'#ffe94a');sfx('zap');S.shake=Math.max(S.shake,4);
+        if(hold){hk.tension+=26;f.stam=Math.min(f.maxSt,f.stam+f.maxSt*.03);floatTxt(f.x,f.y-10,'⚡ 감전!','#ffe94a');}
+        else floatTxt(f.x,f.y-10,'회피!','#7ffff0');
+      }else if(k==='bite3'){f.bites=3;f.biteGap=0;}
+      else if(k==='flee')f.fleeT=1.6;
+      else if(k==='armor'){f.armT=1.6;sfx('bp');}
+      else if(k==='tide'){f.tideT=2;sfx('thunder');S.shake=Math.max(S.shake,5);}
+      else if(k==='rush'){f.phT=0;f.phase='warn';f.phT=.2;f.rushForce=1;}
+    }
+  }
+}
 function hookFish(f){
   f.st='hooked';f.phase='calm';f.phT=f.calmDur*rnd(.9,1.3);f.puff=0;f.biteAt=0;f.biteT=0;f.bitten=false;
+  applyBait(f);
+  if(f.boss&&!f.ab)initBoss(f);
+  if(f.ab){f.sk='';f.skW=0;f.armT=f.tideT=f.fleeT=0;f.bites=0;}
   hk.fish=f;hk.st='hooked';hk.tension=0;sfx('hook');S.shake=3;spark(f.x,f.y,8,'#ffffff');
   if(f.boss)toast('보스가 걸렸다! '+f.name,2400);
   else if(f.gold)toast('황금 물고기가 걸렸다!!',2000);
@@ -881,8 +1065,9 @@ function snap(f){
   toast('사슬이 끊어졌다! 장력을 조심해');quip('snap');
 }
 function fight(dt,hold){
-  const f=hk.fish,sm=strMul()/(1-gv('tn'));
+  const f=hk.fish,sm=strMul()/(1-gv('tn')-shipTn());
   f.phT-=dt;
+  if(f.boss&&f.ab){bossPhase(f);bossSkill(f,dt,hold);}
   if(f.puff>0)f.puff-=dt;
   if(f.biteT>0)f.biteT-=dt;
   if(f.gold&&Math.random()<dt*16)addP({k:'spark',x:f.x+rnd(-f.w/2,f.w/2),y:f.y+rnd(-f.h/2,f.h/2),vx:0,vy:-14,life:.5,max:.5,col:'#ffe27a',s:1});
@@ -892,6 +1077,7 @@ function fight(dt,hold){
     else if(f.phase==='warn'){
       f.phase='thrash';f.phT=f.thrDur*rnd(.8,1.3);
       f.tdx=Math.random()<.5?-1:1;f.tdy=rnd(-.4,.6);sfx('thrash');S.shake=Math.max(S.shake,2);
+      if(f.boss&&f.ab&&(f.rushForce||f.ab.includes('rush')&&f.ph>=2)){f.rushT=.4;f.rushOn=1;if(f.rushForce){f.rushForce=0;f.phT=Math.max(f.phT,1.2);}}else f.rushOn=0;
     }else{
       f.phase='calm';f.phT=f.calmDur*rnd(.8,1.4);
       if(f.shape==='puffer'&&Math.random()<.6)f.puff=Math.min(1.4,f.phT*.7);
@@ -906,16 +1092,17 @@ function fight(dt,hold){
     floatTxt(f.x,f.y-10,'-12','#ff6a5a');S.shake=Math.max(S.shake,4);sfx('snap');quip('bite');
   }
   if(f.phase==='thrash'){
-    const sp=(60+55*f.pw)*(f.shape==='ray'?1.9:1);
+    if(f.rushOn){f.rushT-=dt;if(f.rushT<=0){f.tdx*=-1;f.tdy=rnd(-.5,.7);f.rushT=.4;spark(f.x,f.y,6,'#ffffff');}}
+    const sp=(60+55*f.pw)*(f.shape==='ray'?1.9:1)*(f.rushOn?1.25:1);
     f.x+=f.tdx*sp*dt;f.y+=f.tdy*sp*dt;f.dir=f.tdx>0?1:-1;
-    if(f.x<16||f.x>W-16)f.tdx*=-1;
+    if(f.x<16||f.x>(S.tunnels[0]?TUNNEL_X-10:W-16))f.tdx*=-1;
     if(hold){hk.tension+=85*f.pw/sm*dt;}else{hk.tension-=35*dt;f.stam=Math.min(f.maxSt,f.stam+f.maxSt*.03*dt);}
     if(Math.random()<dt*25)bubble(f.x,f.y);
   }else{
     f.x+=Math.sin(S.t*3+f.seed)*8*dt;f.y+=Math.cos(S.t*2.3+f.seed)*5*dt;
     if(hold){
       if(f.puff>0){hk.tension+=24*f.pw/sm*dt;if(Math.random()<dt*10)spark(f.x,f.y-f.h/2,1,'#fff6c0');}
-      else f.stam-=reelPow()*dt;
+      else f.stam-=reelPow()*dt*(f.armT>0?.4:1);
       hk.tension+=8*f.pw/sm*dt;
       f.x+=(ANCHOR.x+34-f.x)*.25*dt;f.y+=(WATER+26-f.y)*.2*dt;
       if(Math.random()<dt*12)bubble(f.x,f.y);
@@ -926,7 +1113,7 @@ function fight(dt,hold){
   hk.tension=clamp(hk.tension,0,100);
   if(dbg.on&&dbg.god)hk.tension=Math.min(hk.tension,40);
   f.maxTn=Math.max(f.maxTn||0,hk.tension);
-  f.x=clamp(f.x,12,W-12);f.y=clamp(f.y,WATER+8,limitY()-4);
+  f.x=clamp(f.x,12,S.tunnels[0]?TUNNEL_X-8:W-12);f.y=clamp(f.y,WATER+8,limitY()-4);
   const dx=f.x-ANCHOR.x,dy=f.y-ANCHOR.y,d=Math.hypot(dx,dy),L=chainLen();
   if(d>L){f.x=ANCHOR.x+dx/d*L;f.y=ANCHOR.y+dy/d*L;}
   hk.x=f.x+f.dir*f.w*.45;hk.y=f.y;
@@ -960,7 +1147,10 @@ function tracer(tx,ty){
 function fireAimed(f,ax,ay){
   const g=gun();if(!g)return;
   if(shotCd>0||f.whips>=maxWhips())return;
-  shotCd=.16;
+  {const k=S.gun,jam=Math.max(0,(S.gdirt[k]-60)/80)*(1+(1-cf(S.gbolt[k]))*1.5);
+   if(jam>0&&Math.random()<jam){shotCd=.5;floatTxt(f.x,f.y-8,'불발!','#ff8a7a');sfx('snap');return;}
+   shotCd=.16*(1+(1-cf(S.gbolt[k]))*1.5);}
+  wearGun();
   const r=gr(),nx=(ax-f.x)/(f.w/2+r),ny=(ay-f.y)/(f.h/2+r);
   if(nx*nx+ny*ny<1){tracer(f.x,f.y);whip(f);}
   else{tracer(ax,ay);f.combo=0;floatTxt(ax,ay-6,'x','#ff8a7a');}
@@ -1047,7 +1237,7 @@ function land(f){
     if(val>=300*mBase()){coins(f.x,DECK_Y,10);spark(f.x,DECK_Y-6,14,'#ffe27a');S.shake=Math.max(S.shake,4);quip('big');}
   }
   const boss=f.boss,z=f.z,extra=!!f.extra,tg=f.d?f.d.tg:-1;
-  removeFish(f);hk.st='idle';hk.fish=null;whipT=0;hk.x=ANCHOR.x;hk.y=ANCHOR.y;
+  removeFish(f);hk.st='idle';hk.fish=null;castBait='';whipT=0;hk.x=ANCHOR.x;hk.y=ANCHOR.y;
   if(f.chest)openChest(f);
   else{
     cxAdd(f.d.name,val);
@@ -1099,37 +1289,40 @@ function updateHook(dt){
   const hold=inp.down&&!inp.lock;
   switch(h.st){
     case'idle':
-      h.x=ANCHOR.x;h.y=ANCHOR.y;h.vx=h.vy=0;h.tension=0;
+      h.x=ANCHOR.x;h.y=ANCHOR.y;h.vx=h.vy=0;h.tension=0;castBait='';
       if(inp.pressed)cast();
       break;
     case'fly':
       h.vy+=G_AIR*dt;h.x+=h.vx*dt;h.y+=h.vy*dt;
       if(h.x<3){h.x=3;h.vx=Math.abs(h.vx)*.3;}
       if(h.x>W-3){h.x=W-3;h.vx=-Math.abs(h.vx)*.3;}
-      if(h.y>=WATER){h.y=WATER;splash(h.x,WATER,12);sfx('splash');h.st='sink';h.vx*=.35;h.vy=Math.max(25,h.vy*.2);if(h.x>=TUNNEL_X)autoTunnel();}
+      if(h.y>=WATER){h.y=WATER;splash(h.x,WATER,12);sfx('splash');h.st='sink';h.vx*=.35;h.vy=Math.max(25,h.vy*.2);h.tun=false;if(h.x>=TUNNEL_X)enterTunnel();}
       break;
     case'sink':{
       if(h.stun>0)h.stun-=dt;
       const stn=h.stun>0,hd=hold&&!stn;
-      if(!stn&&h.dive==null)h.vx+=(inp.sx-h.x)*2.4*dt;
-      if(ev.storm>0)h.vx+=Math.sin(S.t*1.7)*34*dt;
-      h.vx*=Math.pow(.15,dt);h.vx=clamp(h.vx,S.tunnel?-90:-48,S.tunnel?90:48);
-      if(hd)h.dive=null;
-      if(h.dive!=null){
-        const dir=Math.sign(h.dive-h.y)||1;h.y+=dir*260*dt;h.vy=0;
-        h.x+=clamp(TUNNEL_CX-h.x,-300*dt,300*dt);h.vx=0;
+      if(h.tun){
+        h.vx=0;h.x+=clamp(TUNNEL_CX-h.x,-300*dt,300*dt);
+        const bot=tunnelBottom();
+        if(hd){h.y-=200*dt;if(h.y<=WATER+4){h.tun=false;h.st='idle';h.x=ANCHOR.x;h.y=ANCHOR.y;}}
+        else{h.y=Math.min(bot,h.y+200*dt);}
+        h.vy=0;
         if(Math.random()<dt*30)bubble(h.x,h.y);
-        if(dir*(h.dive-h.y)<=0){h.y=h.dive;h.dive=null;h.vy=42;}
+        if(h.st==='sink'&&inp.sx<TUNNEL_X-10&&h.y>WATER+14)exitTunnel();
+      }else{
+        if(!stn)h.vx+=(inp.sx-h.x)*2.4*dt;
+        if(ev.storm>0)h.vx+=Math.sin(S.t*1.7)*34*dt;
+        h.vx*=Math.pow(.15,dt);h.vx=clamp(h.vx,S.tunnel?-90:-48,S.tunnel?90:48);
+        if(hd){
+          const dx=ANCHOR.x-h.x,dy=ANCHOR.y-h.y,d=Math.hypot(dx,dy)||1;
+          h.x+=dx/d*110*dt;h.y+=dy/d*110*dt;
+          if(d<10){h.st='idle';h.x=ANCHOR.x;h.y=ANCHOR.y;}
+        }else{h.x+=h.vx*dt;h.vy+=(42-h.vy)*2*dt;h.y+=h.vy*dt;}
       }
-      if(hd){
-        const dx=ANCHOR.x-h.x,dy=ANCHOR.y-h.y,d=Math.hypot(dx,dy)||1;
-        h.x+=dx/d*110*dt;h.y+=dy/d*110*dt;
-        if(d<10){h.st='idle';h.x=ANCHOR.x;h.y=ANCHOR.y;}
-      }else{h.x+=h.vx*dt;if(h.dive==null){h.vy+=(42-h.vy)*2*dt;h.y+=h.vy*dt;}}
       if(h.st==='sink'){
         constrainHook(h);
         if(h.y>WATER+3&&Math.random()<dt*6)bubble(h.x,h.y);
-        if(h.dive==null){checkHit();checkObs();}
+        if(!h.tun){checkHit();checkObs();}
       }
       break;}
     case'hooked':fight(dt,hold);break;
@@ -1146,6 +1339,7 @@ function updateHook(dt){
 function update(dt){
   S.t+=dt;S.playtime+=dt;
   shotCd=Math.max(0,shotCd-dt);
+  if(S.ship.crew>0){S.crewAcc+=dt;if(S.crewAcc>=5){const v=Math.round(crewRate(S.ship.crew)*S.crewAcc/60);S.crewAcc=0;S.gold+=v;S.total+=0;}}
   updateHook(dt);updateFish(dt);spawnLogic(dt);updateParts(dt);updateObs(dt);updateEvents(dt);bgm(dt);
   if(hk.st==='idle'&&S.t-lastQuip>60&&Math.random()<dt*.05)quip('idle');
   let target=0;
@@ -1375,6 +1569,8 @@ function drawFish(f){
     ctx.restore();ctx.save();ctx.translate(Math.round(f.x),Math.round(f.y-hh-5));
     rect(-1,-1,3,3,ic);rect(0,-2,1,5,ic);rect(-2,0,5,1,ic);
   }
+  if(f.st==='hooked'&&f.armT>0){ctx.restore();ctx.save();ctx.translate(Math.round(f.x),Math.round(f.y));if((S.t*10|0)%2===0){const aw=Math.round(f.w/2)+2,ah=Math.round(f.h/2)+2;rect(-aw,-ah,aw*2,1,'#cfeeff');rect(-aw,ah,aw*2,1,'#cfeeff');rect(-aw,-ah,1,ah*2,'#cfeeff');rect(aw,-ah,1,ah*2,'#cfeeff');}}
+  if(f.st==='hooked'&&f.boss&&f.sk&&f.skW>0){ctx.restore();ctx.save();ctx.translate(Math.round(f.x),Math.round(f.y-hh-9));rect(-1,0,2,5,'#ffd23f');rect(-1,6,2,2,'#ffd23f');rect(-4,3,1,1,'#ffd23f');rect(3,3,1,1,'#ffd23f');}
   if(f.st==='hooked'&&(f.phase==='warn'||f.biteT>0||(f.biteAt>0&&f.phT<=f.biteAt+.45))){
     ctx.restore();ctx.save();ctx.translate(Math.round(f.x),Math.round(f.y-hh-9));
     rect(-1,0,2,5,'#ff4a4a');rect(-1,6,2,2,'#ff4a4a');
@@ -1383,7 +1579,8 @@ function drawFish(f){
 }
 function drawBoat(){
   const bob=Math.round(Math.sin(S.t*2)),bx=BOAT_X,by=WATER+bob;
-  rect(bx-23,by-6,46,3,'#8a5428');rect(bx-23,by-6,46,1,'#b4763a');rect(bx-20,by-3,40,2,'#6e4120');rect(bx-16,by-1,32,2,'#55321a');
+  const pc=paintCols();
+  rect(bx-23,by-6,46,3,pc[0]);rect(bx-23,by-6,46,1,pc[1]);rect(bx-20,by-3,40,2,pc[2]);rect(bx-16,by-1,32,2,pc[3]);
   rect(bx-12,by-3,1,2,'#3d2410');rect(bx,by-3,1,2,'#3d2410');rect(bx+12,by-3,1,2,'#3d2410');
   rect(bx-18,by-22,1,16,'#d9d2c0');rect(bx-17,by-22,7,4,'#ff4a4a');
   const px=bx+2,py=by-6;
@@ -1537,6 +1734,7 @@ function drawTunnel(){
   rect(X0-6,WATER-10,28,2,'#7a8aa0');rect(X0-6,WATER-10,2,10,'#7a8aa0');rect(X1+4,WATER-10,2,10,'#7a8aa0');
   rect(X0-4,WATER-8,24,1,any?(((S.t*3)|0)%2?'#7ffff0':'#2a8a80'):'#3a4658');
   for(let i=0;i<4;i++)rect(mid-3+i,WATER-6+i,7-i*2,1,any?'#7ffff0':'#4a5668');
+  if(hk.tun&&hk.st==='sink'&&((S.t*4)|0)%2){const ay=Math.round(hk.y);for(let i=0;i<4;i++)rect(X0-12+i,ay-i,1,i*2+1,'#ffd23f');rect(X0-8,ay,6,1,'#ffd23f');}
 }
 function drawBarriers(){
   for(let i=0;i<2;i++){
@@ -1589,10 +1787,10 @@ function toast(msg,ms){
 }
 function hintText(){
   switch(hk.st){
-    case'idle':return'눌러서 사슬 던지기 (물 쪽을 겨냥!)'+(S.tunnel?' · 오른쪽 끝 = 터널 입구':'');
+    case'idle':return'눌러서 사슬 던지기 (물 쪽을 겨냥!)'+(S.tunnel?' · 오른쪽 끝 = 터널 입구 (들어가면 원하는 깊이에서 왼쪽으로 나간다)':'');
     case'fly':return'';
-    case'sink':return'꾹 누르면 감아올림 · 좌우로 움직여 조종 · 물고기에 닿으면 걸린다';
-    case'hooked':{const f=hk.fish,p=f.phase;if(f.puff>0)return'복어가 부풀었다! 감아도 소용없어, 놓아!';if(f.biteT>0||(f.biteAt>0&&f.phT<=f.biteAt+.45))return'상어가 문다! 놓아!';return p==='calm'?'누르고 있어! 감아서 체력을 깎아라':p==='warn'?'놓아! 곧 날뛴다!':'놓고 버텨! 장력을 낮춰라';}
+    case'sink':return hk.tun?'터널 안: 놓으면 내려가고 누르면 올라간다 · 나가고 싶은 깊이에서 왼쪽으로 마우스를 옮겨!':'꾹 누르면 감아올림 · 좌우로 움직여 조종 · 물고기에 닿으면 걸린다';
+    case'hooked':{const f=hk.fish,p=f.phase;if(f.boss&&f.sk&&f.skW>0)return BSK[f.sk].w;if(f.armT>0)return'방어 태세! 힘 빼고 기다려 (감아도 거의 안 깎인다)';if(f.fleeT>0)return'도주 중! 감아서 못 도망가게 해!';if(f.tideT>0)return'해일! 놓고 버텨!';if(f.puff>0)return'복어가 부풀었다! 감아도 소용없어, 놓아!';if(f.biteT>0||(f.biteAt>0&&f.phT<=f.biteAt+.45))return'상어가 문다! 놓아!';return p==='calm'?'누르고 있어! 감아서 체력을 깎아라':p==='warn'?'놓아! 곧 날뛴다!':'놓고 버텨! 장력을 낮춰라';}
     case'reel':return'끌려온다…!';
     case'air':return gun()?`${S.opt.autoAim?'탭하면 자동 조준!':'물고기를 조준해서 탭!'} 연속 명중 = 콤보 (채찍 ${hk.fish.whips}/${maxWhips()})`:`탭! 사슬 채찍 (정점에서 치면 완벽!) ${hk.fish.whips}/${maxWhips()}`;
     case'retract':return'사슬을 회수하는 중…';
@@ -1611,25 +1809,26 @@ function updateHud(){
   else b=`${zname(front)} 보스까지 ${Math.min(NEED,S.catches[front])}/${NEED}`;
   setText('boss',el.boss,b);
   const g=gun(),tk=targetGun();
-  setText('gear',el.gear,`${g?'총: '+g.name:'총: 없음'}${tk>=0?` · 설계도 ${GUNS[tk].name} ${S.bp[tk]}/${GUNS[tk].bp}`:''} · 황금 ${S.goldCaught}${dbg.on?' · DEBUG'+(dbg.god?' 무적':'')+(dbg.speed>1?' x'+dbg.speed:''):''}`);
+  setText('gear',el.gear,`${g?'총: '+g.name+(S.gcond[S.gun]<50?' (낡음 '+Math.round(S.gcond[S.gun])+'%)':''):'총: 없음'}${S.bait?' · 미끼 '+baitDef(S.bait).name+' x'+S.baits[S.bait]+' (B)':''}${tk>=0?` · 설계도 ${GUNS[tk].name} ${S.bp[tk]}/${GUNS[tk].bp}`:''} · 황금 ${S.goldCaught}${dbg.on?' · DEBUG'+(dbg.god?' 무적':'')+(dbg.speed>1?' x'+dbg.speed:''):''}`);
   const fighting=hk.st==='hooked'||hk.st==='reel';
   el.fight.style.display=fighting?'block':'none';
   if(fighting&&hk.fish){
     const f=hk.fish;
-    setText('fname',$('fname'),(f.boss?'★ ':f.gold?'✦ ':'')+f.name);
+    setText('fname',$('fname'),(f.boss?'★ ':f.gold?'✦ ':'')+f.name+(f.boss&&f.ph?' · '+['Ⅰ','Ⅱ','Ⅲ'][f.ph-1]+' 페이즈':''));
     el.st.style.width=clamp(f.stam/f.maxSt*100,0,100)+'%';
     el.tn.style.width=hk.tension+'%';
     el.tn.style.background=hk.tension>75?'#ff5a4a':hk.tension>45?'#ffb03f':'#ffd23f';
     setText('tnote',el.tnote,hk.tension>75?'위험!':'');
   }
   setText('hint',el.hint,hintText());
-  const tz=hk.st==='sink'?[0,1,2].filter(z=>S.tunnels[z]&&z<S.unlocked):[],tkey=tz.join('')+':'+S.map+':'+S.tsel;
-  if(cache.tkey!==tkey){
-    cache.tkey=tkey;const tn=$('tunnel');tn.style.display=tz.length?'flex':'none';
-    tn.innerHTML=tz.length?`<small>터널 (층 번호 키)</small>`+tz.map(z=>`<button data-z="${z}" class="${S.tsel===z?'on':''}">${z+1}층 ${zname(z)}</button>`).join(''):'';
-  }
   const rd=S.farm.list.some((p,i)=>i<S.farm.pens&&p&&penLeft(p)<=0);
   setText('bf',el.bf,'양식장 (F)'+(rd?' !':''));
+}
+function careRow(k){
+  const c=Math.round(S.gcond[k]),cc=c>=50?'#7ff08a':c>=15?'#ffd23f':'#ff6a5a';
+  let h=`<div class="row sub"><div><small>컨디션 <b style="color:${cc}">${c}%</b>${S.gtune[k]>0?' · 손질 효과 '+S.gtune[k]+'발':''}${c<50?' · 성능 저하 중':''}<br>총열 ${Math.round(S.gbar[k])}% · 노리쇠 ${Math.round(S.gbolt[k])}% · 오염 <b style="color:${S.gdirt[k]>=60?'#ff6a5a':'#9fd4cf'}">${Math.round(S.gdirt[k])}%</b><br>부착물: <b>${S.att[k]?ATT[S.att[k]].n:'없음'}</b> (교체 ${attCost(k)} G)</small></div><div class="btns"><button data-care="${k}" ${S.gold<careCost(k)?'disabled':''}>총몸 ${careCost(k)} G</button><button data-cgo="${k}">정비소</button></div></div>`;
+  h+=`<div class="row sub"><div class="btns">${Object.keys(ATT).map(a=>`<button data-att="${k}:${a}" title="${ATT[a].d}" ${S.att[k]===a||S.gold<attCost(k)?'disabled':''}>${ATT[a].n}</button>`).join('')}</div><div><small>조준경 +30% 반경 · 총열 +12% 능력 · 탄창 +1 채찍</small></div></div>`;
+  return h;
 }
 function upBtn(k){
   const L=S.glv[k]|0;if(L>=maxLv(k))return `<button disabled>MAX</button>`;
@@ -1638,7 +1837,7 @@ function upBtn(k){
 }
 function renderShop(){
   let h=`<h2>상점 <span style="font-size:.8em">${S.gold} G</span></h2>`;
-  const tabs=['강화','총기 공방','전리품','도전'];
+  const tabs=['강화','총기 공방','전리품','도전','미끼','배 개조','총기 정비'];
   h+=`<div class="tabs">${tabs.map((n,i)=>`<button data-t="${i}" class="${ui.tab===i?'on':''}">${n}</button>`).join('')}</div>`;
   if(ui.tab===0){
     for(const u of UPG){
@@ -1646,7 +1845,7 @@ function renderShop(){
       h+=`<div class="row"><div><b>${u.name}</b> <i>Lv ${lv}/${u.max}</i><br><small>${u.desc} · ${u.eff(lv)}${maxed?'':' → '+u.eff(lv+1)}</small></div><button data-k="${u.k}" ${maxed||S.gold<cost?'disabled':''}>${maxed?'MAX':cost+' G'}</button></div>`;
     }
     h+=`<div class="row"><div><b>터널 (화면 오른쪽 끝)</b><br><small>층마다 ${TUNNEL} G. 갈고리를 오른쪽 끝(터널 입구)에 던지면 자동으로 들어가 선택한 층까지 곧장 간다. 층 선택은 1~3키/버튼. 사슬 길이 제한 완화 · 옆 이동 속도 증가</small></div></div>`;
-    for(let z=0;z<3;z++)h+=`<div class="row"><div><b>${z+1}층 터널</b> ${S.tunnels[z]?'<i class="owned">설치됨</i>':''}<br><small>${MAPS[S.map].zones[z]} 구역까지</small></div><button data-tunnel="${z}" ${S.tunnels[z]||S.gold<TUNNEL?'disabled':''}>${S.tunnels[z]?'설치 완료':TUNNEL+' G'}</button></div>`;
+    for(let z=0;z<3;z++)h+=`<div class="row"><div><b>${z+1}층 터널</b> ${S.tunnels[z]?'<i class="owned">설치됨</i>':''}<br><small>${MAPS[S.map].zones[z]} 구역까지</small></div><button data-tunnel="${z}" ${S.tunnels[z]||S.gold<TUNNEL||(z>0&&!S.tunnels[z-1])?'disabled':''}>${S.tunnels[z]?'설치 완료':(z>0&&!S.tunnels[z-1])?(z)+'층 먼저':TUNNEL+' G'}</button></div>`;
     h+=`<div class="gamble">도박 (성공 45%, 두 배): <button data-b="10">10</button><button data-b="50">50</button><button data-b="100">100</button><button data-b="all">올인</button></div>`;
   }else if(ui.tab===1){
     h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.<br>강화: 레벨당 보너스 +20%·조준 범위 증가, Lv3부터 코어가 필요하고 제작 총은 Lv5에 채찍 +1. (제작 총 최대 Lv5, 전리품 총 최대 Lv3) · 코어 ${S.cores}개</small>`;
@@ -1658,7 +1857,7 @@ function renderShop(){
       else if(!open)btn=`<button disabled>잠김</button>`;
       else btn=`<div class="btns"><button data-tg="${k}" class="${tg===k?'on':''}" ${have>=g.bp?'disabled':''}>${tg===k?'★ 목표':'목표'}</button><button data-craft="${k}" ${have<g.bp||S.gold<g.cost?'disabled':''}>제작 ${g.cost} G</button></div>`;
       const tag=owned?`<i class="owned">${eq?'장착 중':'보유'} · Lv ${S.glv[k]}/${maxLv(k)}</i>`:(open?`<i class="bp">설계도 ${have}/${g.bp}</i>`:`<i class="lock">${LOCKHINT[k]}</i>`);
-      h+=`<div class="row"><div><b>${g.name}</b> ${tag}<br><small>${g.desc}</small></div>${btn}</div>`;
+      h+=`<div class="row"><div><b>${g.name}</b> ${tag}<br><small>${g.desc}</small></div>${btn}</div>`+(owned?careRow(k):'');
     });
   }else if(ui.tab===2){
     h+=`<small>보스를 처음 쓰러뜨리면 그 보스의 총을 받는다. 제작하는 총보다 약하지만 바로 쓸 수 있다. 수배 보스는 구역의 보스를 잡은 뒤 가끔 나타난다.</small>`;
@@ -1666,8 +1865,44 @@ function renderShop(){
       const idx=GUNS.length+i,owned=S.guns[idx],eq=S.gun===idx,bs=BOSSES[i];
       const tag=owned?`<i class="owned">${eq?'장착 중':'보유'} · Lv ${S.glv[idx]}/${maxLv(idx)}</i>`:'';
       const sub=owned?t.desc:`처치: ${bs.name}${bs.extra?' (수배)':''} · ${MAPS[bs.m].name}`;
-      h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<div class="btns">${upBtn(idx)}<button data-eq="${idx}">${eq?'해제':'장착'}</button></div>`:''}</div>`;
+      h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<div class="btns">${upBtn(idx)}<button data-eq="${idx}">${eq?'해제':'장착'}</button></div>`:''}</div>`+(owned?careRow(idx):'');
     });
+  }else if(ui.tab===6){
+    const own=ALLG.map((g,i)=>i).filter(i=>S.guns[i]);
+    if(!own.length)h+='<small>아직 총이 없다. 총을 만들거나 보스에게서 얻자.</small>';
+    else{
+      if(!(ui.careK>=0&&S.guns[ui.careK]))ui.careK=S.gun>=0?S.gun:own[0];
+      const k=ui.careK;
+      h+=`<div class="pick">${own.map(i=>`<button data-csel="${i}" class="${i===k?'on':''}">${ALLG[i].name}</button>`).join('')}</div>`;
+      const bar=(l,v,w)=>`<div class="row sub"><div><b>${l}</b> ${Math.round(v)}%<div class="pbar"><i style="width:${Math.round(v)}%"></i></div></div>${w||''}</div>`;
+      h+=`<small>총마다 부품이 따로 닳는다. 총열이 닳으면 조준 반경, 노리쇠가 닳으면 발사 간격이 느려지고 불발이 늘어난다. 쏠수록 오염이 쌓이고, 오염 60%부터 불발이 난다.</small>`;
+      h+=bar('총몸',S.gcond[k],`<button data-care="${k}" ${S.gold<careCost(k)?'disabled':''}>정비 ${careCost(k)} G</button>`);
+      h+=bar('총열',S.gbar[k],`<button data-rep="${k}:bar" ${S.gold<partCost(k,'bar')?'disabled':''}>교체 ${partCost(k,'bar')} G</button>`);
+      h+=bar('노리쇠',S.gbolt[k],`<button data-rep="${k}:bolt" ${S.gold<partCost(k,'bolt')?'disabled':''}>교체 ${partCost(k,'bolt')} G</button>`);
+      h+=bar('오염',S.gdirt[k],'');
+      h+=`<div class="row"><div><b>분해 청소</b><br><small>닦기(4초 안에 20번 = 완벽) → 윤활유 선택. 오염이 0%가 되고 정비 효과가 붙는다. 닦은 정도에 따라 효과가 달라진다.</small></div><button data-cs="${k}">시작</button></div>`;
+      if(care&&care.k===k){
+        if(care.step==='wipe')h+=`<div class="gamble"><b>닦는 중…</b> ${care.n}/20<div class="btns"><button data-cw="1" style="padding:.8em 2em">문질문질!</button><button data-cwend="1">다 닦았다</button></div></div>`;
+        else if(care.step==='oil')h+=`<div class="gamble"><b>윤활유를 고르자</b> (닦기 ${['','대충','깔끔','완벽'][care.q]})<div class="btns">${OILS.map((o,i)=>`<button data-oil="${i}" ${S.gold<Math.round(baseUp(k)*o.mul)?'disabled':''}>${o.n} ${Math.round(baseUp(k)*o.mul)} G<br><small>${o.shots}발 +${Math.round(o.b*(care.q===3?1:care.q===2?.8:.5)*100)}%</small></button>`).join('')}</div></div>`;
+        else h+=`<div class="gamble" style="color:#ffd23f">${care.res} 조립 끝!</div>`;
+      }
+    }
+  }else if(ui.tab===5){
+    h+=`<small>골드를 크게 쓰는 곳. 단계가 오를수록 비싸진다 (×2.2). 도색은 순수 자랑용.</small>`;
+    for(const u of SHIP){
+      const lv=S.ship[u.k],maxed=lv>=u.max,cost=shipCost(u,lv);
+      h+=`<div class="row"><div><b>${u.name}</b> <i>Lv ${lv}/${u.max}</i><br><small>${u.desc} · ${u.eff(lv)}${maxed?'':' → '+u.eff(lv+1)}</small></div><button data-ship="${u.k}" ${maxed||S.gold<cost?'disabled':''}>${maxed?'MAX':cost+' G'}</button></div>`;
+    }
+    h+=`<h3 style="margin:.8em 0 .2em">배 도색</h3>`;
+    PAINTS.forEach((p,i)=>{const own=S.paints[i],eq=S.paint===i;
+      h+=`<div class="row"><div><b>${p.n}</b> ${eq?'<i class="owned">적용 중</i>':own?'<i class="owned">보유</i>':''}</div><button data-paint="${i}" ${eq||(!own&&S.gold<p.cost)?'disabled':''}>${eq?'적용 중':own?'적용':p.cost+' G'}</button></div>`;});
+  }else if(ui.tab===4){
+    h+=`<small>미끼는 던질 때마다 1개 소모된다 (B키로 바꾸기). 물고기를 못 걸어도 사라진다. 활어 미끼는 양식장에서 다 자란 물고기를 '미끼로' 갈아서 만든다 (3개).</small>`;
+    for(const b of BAITS){
+      const n=S.baits[b.k],eq=S.bait===b.k;
+      const btn=b.cost?`<button data-buy="${b.k}" ${S.gold<b.cost?'disabled':''}>${b.cost} G</button><button data-buy10="${b.k}" ${S.gold<b.cost*10?'disabled':''}>x10 ${b.cost*10} G</button>`:'';
+      h+=`<div class="row"><div><b>${b.name}</b> <i class="owned">보유 ${n}</i>${eq?' <i class="bp">사용 중</i>':''}<br><small>${b.desc}</small></div><div class="btns">${btn}<button data-bsel="${b.k}" ${n<1?'disabled':''}>${eq?'해제':'장착'}</button></div></div>`;
+    }
   }else{
     h+=`<small>달성하면 설계도 조각이 목표 총에 자동으로 쌓인다.</small>`;
     CHALL.forEach(c=>{
@@ -1726,7 +1961,7 @@ function renderFarm(){
     }else{
       const t=spInfo(p.sp),left=penLeft(p),ready=left<=0,pct=Math.max(0,Math.min(100,Math.round((1-left/p.T)*100)));
       const pm=p.mut?MUTS.find(m=>m.k===p.mut):null,mtag=pm?` <i class="bp">[${pm.name}]</i>`:'',ev2=Math.round(harvVal(t)*(pm?pm.val:1));
-      if(ready)h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="owned">수확 가능!</i><br><small>예상 수확 ≈ ${ev2} G</small></div><button data-harv="${i}">수확</button></div>`;
+      if(ready)h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="owned">수확 가능!</i><br><small>예상 수확 ≈ ${ev2} G</small></div><div class="btns"><button data-harv="${i}">수확</button><button data-tobait="${i}">미끼로</button></div></div>`;
       else h+=`<div class="row"><div><b>${i+1}번 · ${p.sp}</b>${mtag} <i class="bp">성장 ${pct}% · <span data-tm="${i}">${fmtT(left)}</span></i><br><small>사료 ${p.feeds}/3 · 수확 ≈ ${ev2} G</small><div class="pbar"><i style="width:${pct}%"></i></div></div><div class="btns"><button data-core="${i}" ${p.mut||S.cores<1?'disabled':''}>${p.mut?'변이 완료':S.cores<1?'코어 없음':'코어 주입 '+Math.round(coreRate()*100)+'%'}</button><button data-feed="${i}" ${p.feeds>=3||S.gold<feedCost(t)?'disabled':''}>사료 ${feedCost(t)} G</button></div></div>`;
     }
   }
@@ -1868,6 +2103,7 @@ function dbgDo(a){
     case'gold':S.gold+=1000000;break;
     case'gold2':S.gold+=100000000;break;
     case'cores':S.cores+=10;break;
+    case'baits':for(const x of BAITS)S.baits[x.k]+=20;if(!S.bait)S.bait='worm';break;
     case'bp':for(let k=0;k<GUNS.length;k++)S.bp[k]=GUNS[k].bp;break;
     case'guns':for(let i=0;i<ALLG.length;i++)S.guns[i]=true;if(S.gun<0)S.gun=0;break;
     case'glv':for(let i=0;i<ALLG.length;i++)S.glv[i]=maxLv(i);break;
@@ -1888,7 +2124,7 @@ function dbgDo(a){
   save();renderDebug();
 }
 function renderDebug(){
-  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['tun','터널 전부 설치'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
+  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['baits','미끼 전부 +20'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['tun','터널 전부 설치'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
   let h=`<h2>디버그</h2><small>테스트용이에요. 치트를 쓴 세이브에는 표시가 남아요.</small><div class="pick">${L.map(([a,t])=>`<button data-dg="${a}">${t}</button>`).join('')}</div>`;
   h+=`<div style="text-align:left"><b>보스 소환 (${MAPS[S.map].name})</b></div><div class="pick">${BOSSES.map((x,i)=>x.m===S.map?`<button data-dgb="${i}" class="${x.extra?'':'boss'}">${x.name}</button>`:'').join('')}</div>`;
   h+=`<div class="foot"><button id="dbgClose">닫기</button></div>`;
@@ -1928,7 +2164,6 @@ el.mapBox.addEventListener('click',e=>{
 });
 $('btnMap').addEventListener('click',toggleMaps);
 $('btnFarm').addEventListener('click',toggleFarm);
-$('tunnel').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&b.dataset.z!==undefined)startDive(parseInt(b.dataset.z,10));});
 $('btnJournal').addEventListener('click',toggleJournal);
 el.setBox.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('button');if(!b)return;
@@ -1984,6 +2219,11 @@ el.farmBox.addEventListener('click',e=>{
     if(r)save();renderFarm();return;
   }
   if(d.harv!==undefined){if(harvest(parseInt(d.harv,10)))renderFarm();return;}
+  if(d.tobait!==undefined){
+    const i=parseInt(d.tobait,10),p=F.list[i];
+    if(p&&i<F.pens&&penLeft(p)<=0){F.list[i]=null;S.baits.live+=3;if(!S.bait)S.bait='live';ui.fmsg='활어 미끼 3개를 만들었어요 (B키로 장착)';sfx('craft');save();renderFarm();}
+    return;
+  }
   if(d.exp){
     const c=PEN_COST[F.pens-2];
     if(F.pens<6&&S.gold>=c){S.gold-=c;F.pens++;sfx('craft');toast(`가두리 확장! (${F.pens}칸)`,2200);save();renderFarm();}
@@ -2015,7 +2255,32 @@ el.shopBox.addEventListener('click',e=>{
     if(k>=0&&k<GUNS.length&&gunOpen(k)&&!S.guns[k]){S.target=k;sfx('bp');save();renderShop();}
     return;
   }
+  if(b.dataset.cgo!==undefined){ui.tab=6;ui.careK=parseInt(b.dataset.cgo,10);renderShop();return;}
+  if(b.dataset.csel!==undefined){ui.careK=parseInt(b.dataset.csel,10);care=null;renderShop();return;}
+  if(b.dataset.rep!==undefined){const [kk,pp]=b.dataset.rep.split(':');repairPart(parseInt(kk,10),pp);renderShop();return;}
+  if(b.dataset.cs!==undefined){cleanStart(parseInt(b.dataset.cs,10));renderShop();return;}
+  if(b.dataset.cw!==undefined){cleanWipe();renderShop();return;}
+  if(b.dataset.cwend!==undefined){cleanWipeEnd();renderShop();return;}
+  if(b.dataset.oil!==undefined){cleanOil(parseInt(b.dataset.oil,10));renderShop();return;}
+  if(b.dataset.care!==undefined){careGun(parseInt(b.dataset.care,10));renderShop();return;}
+  if(b.dataset.att!==undefined){const [kk,aa]=b.dataset.att.split(':');setAtt(parseInt(kk,10),aa);renderShop();return;}
   if(b.dataset.up!==undefined){upgradeGun(parseInt(b.dataset.up,10));renderShop();return;}
+  if(b.dataset.buy!==undefined||b.dataset.buy10!==undefined){
+    const k=b.dataset.buy!==undefined?b.dataset.buy:b.dataset.buy10,n=b.dataset.buy10!==undefined?10:1,bd=baitDef(k);
+    if(bd&&bd.cost&&S.gold>=bd.cost*n){S.gold-=bd.cost*n;S.baits[k]+=n;if(!S.bait)S.bait=k;sfx('sell');save();}
+    renderShop();return;
+  }
+  if(b.dataset.ship!==undefined){
+    const u=SHIP.find(x=>x.k===b.dataset.ship);
+    if(u){const lv=S.ship[u.k],c=shipCost(u,lv);if(lv<u.max&&S.gold>=c){S.gold-=c;S.ship[u.k]++;sfx('craft');toast(u.name+' Lv '+S.ship[u.k],1800);save();}}
+    renderShop();return;
+  }
+  if(b.dataset.paint!==undefined){
+    const i=parseInt(b.dataset.paint,10),p=PAINTS[i];
+    if(p){if(!S.paints[i]&&S.gold>=p.cost){S.gold-=p.cost;S.paints[i]=true;S.paint=i;sfx('craft');save();}else if(S.paints[i]){S.paint=i;sfx('bp');save();}}
+    renderShop();return;
+  }
+  if(b.dataset.bsel!==undefined){const k=b.dataset.bsel;if(baitDef(k)&&S.baits[k]>0){S.bait=S.bait===k?'':k;sfx('bp');save();}renderShop();return;}
   if(b.dataset.craft!==undefined){
     const k=parseInt(b.dataset.craft,10),g=GUNS[k];
     if(g&&!S.guns[k]&&S.bp[k]>=g.bp&&S.gold>=g.cost){
@@ -2025,7 +2290,7 @@ el.shopBox.addEventListener('click',e=>{
   }
   if(b.dataset.tunnel!==undefined){
     const z=parseInt(b.dataset.tunnel,10);
-    if(z>=0&&z<3&&!S.tunnels[z]&&S.gold>=TUNNEL){S.gold-=TUNNEL;S.tunnels[z]=true;if(S.tsel<0||S.tsel<z)S.tsel=z;sfx('craft');toast(`${z+1}층 터널 개통! 오른쪽 끝에 던지면 들어간다`,3200);save();renderShop();}
+    if(z>=0&&z<3&&!S.tunnels[z]&&(z===0||S.tunnels[z-1])&&S.gold>=TUNNEL){S.gold-=TUNNEL;S.tunnels[z]=true;if(S.tsel<0||S.tsel<z)S.tsel=z;sfx('craft');toast(`${z+1}층 터널 개통! 오른쪽 끝에 던지면 들어간다`,3200);save();renderShop();}
     return;
   }
   if(b.dataset.k){
@@ -2071,8 +2336,8 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='f'||e.key==='F')toggleFarm();
   else if(e.key==='j'||e.key==='J')toggleJournal();
   else if(e.key==='o'||e.key==='O')toggleSettings();
+  else if(e.key==='b'||e.key==='B')cycleBait();
   else if(e.key==='`')toggleDebug();
-  else if(e.key>='1'&&e.key<='3'&&!panelOpen()&&!ui.intro&&!ui.ending)startDive(+e.key-1);
   else if(e.key==='m'||e.key==='M')$('btnSound').click();
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space')inp.down=false;});
@@ -2098,9 +2363,10 @@ function frame(ts){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloud.token&&cloud.dirty&&!cloud.conflict){cloud.lastTry=0;cloudTick();}});
 load();fillQuests();initFish();fit();
+(function(){if(S.ship.crew>0&&S.lastT>0){const mins=Math.min(480,(Date.now()-S.lastT)/60000);if(mins>=1){const v=Math.round(crewRate(S.ship.crew)*mins);S.gold+=v;setTimeout(()=>toast('선원들이 자리를 지키는 동안 '+v+' G를 벌었다 ('+Math.round(mins)+'분)',4000),600);}}S.lastT=Date.now();})();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,startDive,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={enterTunnel,exitTunnel,tunnelZ,tunnelBottom,repairPart,cleanStart,cleanWipe,cleanWipeEnd,cleanOil,OILS,partCost,dirtF,tuneF,cf,get care(){return care;},careGun,setAtt,wearGun,careCost,attCost,condF,gmul,ATT,SHIP,PAINTS,shipCost,crewRate,shipTn,paintCols,BAB,BSK,initBoss,bossPhase,bossSkill,BAITS,useBait,cycleBait,applyBait,hookFish,get castBait(){return castBait;},dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
