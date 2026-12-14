@@ -325,7 +325,7 @@ const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPR
   get extraDone(){return this.mp[this.map].extra;},
   get catches(){return this.mp[this.map].catches;},
   get ended(){return this.mp[this.map].ended;},set ended(v){this.mp[this.map].ended=v;}};
-const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,debug:false,tab:0,jtab:0,pick:-1,fmsg:''};
+const ui={shop:false,intro:true,ending:false,maps:false,farm:false,journal:false,settings:false,debug:false,tab:0,jtab:0,pick:-1,fmsg:'',gp:50,gmsg:''};
 const panelOpen=()=>ui.shop||ui.maps||ui.farm||ui.journal||ui.settings||ui.debug;
 const mapOpen=i=>i===0||(i>0&&i<MAPS.length&&S.mp[i-1].ended);
 const zname=z=>MAPS[S.map].zones[z];
@@ -1835,9 +1835,11 @@ function upBtn(k){
   const c=upCost(k),n=upCores(k);
   return `<button data-up="${k}" ${S.gold<c||S.cores<n?'disabled':''}>강화 ${c} G${n?' +코어 '+n:''}</button>`;
 }
+/* 도박: 성공 확률 p% 일 때 이익 배수 = 0.9/p - 1 (기대값 0.9로 동일) */
+const gambleMul=p=>.9/(p/100)-1;
 function renderShop(){
   let h=`<h2>상점 <span style="font-size:.8em">${S.gold} G</span></h2>`;
-  const tabs=['강화','총기 공방','전리품','도전','미끼','배 개조','총기 정비'];
+  const tabs=['강화','총기 공방','전리품','도전','미끼','배 개조','총기 정비','도박'];
   h+=`<div class="tabs">${tabs.map((n,i)=>`<button data-t="${i}" class="${ui.tab===i?'on':''}">${n}</button>`).join('')}</div>`;
   if(ui.tab===0){
     for(const u of UPG){
@@ -1846,7 +1848,6 @@ function renderShop(){
     }
     h+=`<div class="row"><div><b>터널 (화면 오른쪽 끝)</b><br><small>층마다 ${TUNNEL} G. 갈고리를 오른쪽 끝(터널 입구)에 던지면 자동으로 들어가 선택한 층까지 곧장 간다. 층 선택은 1~3키/버튼. 사슬 길이 제한 완화 · 옆 이동 속도 증가</small></div></div>`;
     for(let z=0;z<3;z++)h+=`<div class="row"><div><b>${z+1}층 터널</b> ${S.tunnels[z]?'<i class="owned">설치됨</i>':''}<br><small>${MAPS[S.map].zones[z]} 구역까지</small></div><button data-tunnel="${z}" ${S.tunnels[z]||S.gold<TUNNEL||(z>0&&!S.tunnels[z-1])?'disabled':''}>${S.tunnels[z]?'설치 완료':(z>0&&!S.tunnels[z-1])?(z)+'층 먼저':TUNNEL+' G'}</button></div>`;
-    h+=`<div class="gamble">도박 (성공 45%, 두 배): <button data-b="10">10</button><button data-b="50">50</button><button data-b="100">100</button><button data-b="all">올인</button></div>`;
   }else if(ui.tab===1){
     h+=`<small>설계도 조각은 <b>★ 목표</b>로 정한 총에 쌓인다. 보물상자, 도전 과제, 낚시 중 드롭(돌연변이는 더 잘 나옴)으로 얻고, 조각 없이 ${PITY}마리를 잡으면 다음 한 마리에서 확정으로 나온다. (천장 ${Math.min(S.pity,PITY)}/${PITY})<br>장착한 총은 공중에서 탭할 때마다 발사된다.<br>강화: 레벨당 보너스 +20%·조준 범위 증가, Lv3부터 코어가 필요하고 제작 총은 Lv5에 채찍 +1. (제작 총 최대 Lv5, 전리품 총 최대 Lv3) · 코어 ${S.cores}개</small>`;
     const tg=targetGun();
@@ -1867,6 +1868,13 @@ function renderShop(){
       const sub=owned?t.desc:`처치: ${bs.name}${bs.extra?' (수배)':''} · ${MAPS[bs.m].name}`;
       h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<div class="btns">${upBtn(idx)}<button data-eq="${idx}">${eq?'해제':'장착'}</button></div>`:''}</div>`+(owned?careRow(idx):'');
     });
+  }else if(ui.tab===7){
+    const gm=gambleMul(ui.gp);
+    h+=`<small>확률을 고르고 건다. 성공 확률이 낮을수록 성공했을 때 많이 번다 (기대값은 모두 같다). 실패하면 건 돈을 잃는다.</small>`;
+    h+=`<div class="tabs">${[20,50,70].map(p=>`<button data-gp="${p}" class="${ui.gp===p?'on':''}">성공 ${p}% · 이익 ×${gambleMul(p).toFixed(2).replace(/\.?0+$/,'')}</button>`).join('')}</div>`;
+    if(ui.gmsg)h+=`<div class="gamble" style="color:#ffd23f;font-size:1.05em">${esc(ui.gmsg)}</div>`;
+    h+=`<div class="gamble"><b>보유 ${S.gold} G</b></div>`;
+    h+=`<div class="gamble">${[10,50,100,1000,10000,100000].map(n=>`<button data-b="${n}" ${S.gold<n?'disabled':''}>${n}</button>`).join('')}<button data-b="all" ${S.gold<1?'disabled':''}>올인</button></div>`;
   }else if(ui.tab===6){
     const own=ALLG.map((g,i)=>i).filter(i=>S.guns[i]);
     if(!own.length)h+='<small>아직 총이 없다. 총을 만들거나 보스에게서 얻자.</small>';
@@ -2296,11 +2304,14 @@ el.shopBox.addEventListener('click',e=>{
   if(b.dataset.k){
     const u=UPG.find(x=>x.k===b.dataset.k),lv=S.upg[u.k];
     if(lv<u.max&&S.gold>=u.cost[lv]){S.gold-=u.cost[lv];S.upg[u.k]++;sfx('sell');save();renderShop();}
+  }else if(b.dataset.gp){
+    ui.gp=[20,50,70].includes(parseInt(b.dataset.gp,10))?parseInt(b.dataset.gp,10):50;sfx('bp');renderShop();
   }else if(b.dataset.b){
     let bet=b.dataset.b==='all'?S.gold:parseInt(b.dataset.b,10);
     if(!(bet>0)||S.gold<bet){toast('골드가 부족해');return;}
-    if(Math.random()<.45){S.gold+=bet;toast(`도박 성공! +${bet} G`);sfx('sell');}
-    else{S.gold-=bet;toast(`도박 실패... -${bet} G`);sfx('snap');}
+    const gain=Math.round(bet*gambleMul(ui.gp));
+    if(Math.random()<ui.gp/100){S.gold+=gain;ui.gmsg=`성공! +${gain} G (${ui.gp}%)`;toast(`도박 성공! +${gain} G`);sfx('sell');}
+    else{S.gold-=bet;ui.gmsg=`실패... -${bet} G`;toast(`도박 실패... -${bet} G`);sfx('snap');}
     save();renderShop();
   }
 });
@@ -2366,7 +2377,7 @@ load();fillQuests();initFish();fit();
 (function(){if(S.ship.crew>0&&S.lastT>0){const mins=Math.min(480,(Date.now()-S.lastT)/60000);if(mins>=1){const v=Math.round(crewRate(S.ship.crew)*mins);S.gold+=v;setTimeout(()=>toast('선원들이 자리를 지키는 동안 '+v+' G를 벌었다 ('+Math.round(mins)+'분)',4000),600);}}S.lastT=Date.now();})();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={enterTunnel,exitTunnel,tunnelZ,tunnelBottom,repairPart,cleanStart,cleanWipe,cleanWipeEnd,cleanOil,OILS,partCost,dirtF,tuneF,cf,get care(){return care;},careGun,setAtt,wearGun,careCost,attCost,condF,gmul,ATT,SHIP,PAINTS,shipCost,crewRate,shipTn,paintCols,BAB,BSK,initBoss,bossPhase,bossSkill,BAITS,useBait,cycleBait,applyBait,hookFish,get castBait(){return castBait;},dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={gambleMul,enterTunnel,exitTunnel,tunnelZ,tunnelBottom,repairPart,cleanStart,cleanWipe,cleanWipeEnd,cleanOil,OILS,partCost,dirtF,tuneF,cf,get care(){return care;},careGun,setAtt,wearGun,careCost,attCost,condF,gmul,ATT,SHIP,PAINTS,shipCost,crewRate,shipTn,paintCols,BAB,BSK,initBoss,bossPhase,bossSkill,BAITS,useBait,cycleBait,applyBait,hookFish,get castBait(){return castBait;},dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
