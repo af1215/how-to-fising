@@ -319,7 +319,7 @@ const UPG=[
 const KEY='chainfish_save_v1';
 const MPROG=()=>({unlocked:1,bossDone:[false,false,false],extra:[false,false,false],catches:[0,0,0],ended:false});
 const S={t:0,gold:0,upg:{len:0,str:0,reel:0,hook:0,luck:0},map:0,mp:[MPROG(),MPROG(),MPROG()],
-  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),att:ALLG.map(()=>''),gcond:ALLG.map(()=>100),gtune:ALLG.map(()=>0),gbar:ALLG.map(()=>100),gbolt:ALLG.map(()=>100),gdirt:ALLG.map(()=>0),gtuneM:ALLG.map(()=>.1),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnels:[false,false,false],tsel:-1,cores:0,coreFail:0,baits:{worm:0,shine:0,mut:0,gold:0,live:0},bait:'',ship:{hold:0,coat:0,farm:0,lamp:0,charm:0,crew:0},paint:0,paints:[true,false,false,false,false],lastT:0,crewAcc:0,
+  guns:ALLG.map(()=>false),glv:ALLG.map(()=>0),att:ALLG.map(()=>''),gcond:ALLG.map(()=>100),gtune:ALLG.map(()=>0),gbar:ALLG.map(()=>100),gbolt:ALLG.map(()=>100),gdirt:ALLG.map(()=>0),gtuneM:ALLG.map(()=>.1),dbgUsed:false,gun:-1,bp:[0,0,0,0],target:-1,pity:0,ch:{},chDone:{},goldCaught:0,mutCaught:0,total:0,playtime:0,shake:0,quests:[],cx:{},mutSeen:{},rec:{best:0,combo:0,gull:0,harvest:0,qdone:0,coreUsed:0},farm:{pens:2,list:[null,null,null,null,null,null]},opt:{autoAim:false},tunnels:[false,false,false],tsel:-1,cores:0,coreFail:0,baits:{worm:0,shine:0,mut:0,gold:0,live:0},bait:'',ship:{hold:0,coat:0,farm:0,lamp:0,charm:0,crew:0},paint:0,paints:[true,false,false,false,false],lastT:0,crewAcc:0,rb:{pts:0,n:0,lv:{str:0,sell:0,endure:0,luck:0,farm:0,seed:0,core:0},totalAt:0,fresh:false},
   get tunnel(){return this.tunnels.some(Boolean);},get unlocked(){return this.mp[this.map].unlocked;},set unlocked(v){this.mp[this.map].unlocked=v;},
   get bossDone(){return this.mp[this.map].bossDone;},
   get extraDone(){return this.mp[this.map].extra;},
@@ -429,7 +429,7 @@ const tunnelBottom=()=>{const z=Math.min(tunnelZ(),S.unlocked-1);return z<0?0:Ma
 const tunnelReach=()=>{const b=tunnelBottom();return b?Math.hypot(TUNNEL_CX-ANCHOR.x,b-ANCHOR.y)+30:0;};
 const chainLen=()=>Math.max(120+55*S.upg.len,tunnelReach());
 const strMul=()=>1+.28*S.upg.str;
-const reelPow=()=>1+.3*S.upg.reel;
+const reelPow=()=>(1+.3*S.upg.reel)*(1+.04*S.rb.lv.str);
 /* ---------- 배 개조 (골드 싱크) ---------- */
 const SHIP=[
  {k:'hold',name:'어창 증설',base:30000,max:10,desc:'낚은 물고기 값',eff:l=>'+'+4*l+'%'},
@@ -441,7 +441,7 @@ const SHIP=[
 ];
 const shipCost=(u,l)=>Math.round(u.base*Math.pow(2.2,l));
 const crewRate=l=>Math.round(l*400*(1+S.map*3)*(1+.15*l));
-const shipTn=()=>.025*S.ship.coat;
+const shipTn=()=>.025*S.ship.coat+.025*S.rb.lv.endure;
 const PAINTS=[
  {n:'기본 목선',cost:0,c:['#8a5428','#b4763a','#6e4120','#55321a']},
  {n:'홍해',cost:300000,c:['#b02a2a','#e05a4a','#7a1a1a','#541212']},
@@ -450,6 +450,39 @@ const PAINTS=[
  {n:'무지개',cost:50000000,c:null}
 ];
 const paintCols=()=>{const p=PAINTS[S.paint];if(p.c)return p.c;const h=(S.t*80)%360;return [0,1,2,3].map(i=>'hsl('+((h+i*40)%360)+',70%,'+(58-i*8)+'%)');};
+/* ---------- 환생 (뉴게임+): 엔딩 후 처음부터 다시 + 영구 스탯 포인트 ---------- */
+const RBSTATS=[
+ {k:'str',name:'근력',max:10,desc:'감는 힘',eff:l=>'+'+4*l+'%'},
+ {k:'sell',name:'상술',max:10,desc:'물고기 판매가',eff:l=>'+'+5*l+'%'},
+ {k:'endure',name:'인내',max:10,desc:'장력이 오르는 속도',eff:l=>'-'+(2.5*l)+'%'},
+ {k:'luck',name:'행운',max:10,desc:'황금 물고기 출현 / 돌연변이 확률',eff:l=>'+'+10*l+'% / +'+l+'%p'},
+ {k:'farm',name:'수완',max:10,desc:'양식 성장 시간',eff:l=>'-'+3*l+'%'},
+ {k:'seed',name:'밑천',max:10,desc:'환생 직후 시작 골드',eff:l=>(3000*l)+' G'},
+ {k:'core',name:'연금술',max:10,desc:'코어를 얻을 때 +1개 보너스 확률',eff:l=>(8*l)+'%'}
+];
+const rbCost=l=>l+1;
+const rbBosses=()=>{let n=0;for(const p of S.mp){for(const b of p.bossDone)if(b)n++;for(const b of p.extra)if(b)n++;}return n;};
+const rbGain=()=>5+Math.floor(Math.max(0,S.total-S.rb.totalAt)/200)+rbBosses();
+const rbCan=()=>!!S.mp[2].ended;
+const rbLv=k=>S.rb.lv[k]|0;
+function rbBuy(k){
+  const r=RBSTATS.find(x=>x.k===k);if(!r)return false;
+  const l=rbLv(k),c=rbCost(l);
+  if(l>=r.max||S.rb.pts<c)return false;
+  S.rb.pts-=c;S.rb.lv[k]++;sfx('craft');save();return true;
+}
+function rebirth(){
+  if(!rbCan())return false;
+  const gain=rbGain();
+  S.rb.pts+=gain;S.rb.n++;S.rb.totalAt=S.total;S.rb.fresh=true;
+  const keep={cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,opt:S.opt,dbg:S.dbgUsed?1:0,paint:S.paint,paints:S.paints,
+    total:S.total,goldCaught:S.goldCaught,mutCaught:S.mutCaught,playtime:Math.round(S.playtime),rb:S.rb,
+    gold:3000*rbLv('seed'),lastT:Date.now()};
+  reloading=true;
+  try{localStorage.setItem(KEY,JSON.stringify(keep));}catch(e){}
+  try{location.reload();}catch(e){}
+  return gain;
+}
 const BAITS=[
   {k:'worm',name:'지렁이',cost:20,desc:'이번 던지기 동안 갈고리 판정 +35%'},
   {k:'shine',name:'반짝 미끼',cost:60,desc:'이번에 낚는 물고기 값 +40%'},
@@ -480,7 +513,7 @@ function applyBait(f){
   if((b==='mut'&&Math.random()<.4||b==='live'&&Math.random()<.25)&&!f.mut&&!f.gold){applyMut(f,MUTS[(Math.random()*MUTS.length)|0]);toast('미끼 효과! 돌연변이가 걸렸다',1800);}
   if(b==='gold'&&!f.gold&&Math.random()<.12){if(f.mut){f.mut=null;}makeGoldFish(f);toast('미끼 효과! 황금 물고기가 걸렸다',1800);}
 }
-const luckMul=()=>1+.15*S.upg.luck+gv('sell')+.04*S.ship.hold;
+const luckMul=()=>1+.15*S.upg.luck+gv('sell')+.04*S.ship.hold+.05*S.rb.lv.sell+.1*S.rb.n;
 const maxWhips=()=>3+gv('whips');
 const limitY=()=>S.unlocked<2?BARRIERS[0]-3:S.unlocked<3?BARRIERS[1]-3:SEABED-4;
 const obs=[];
@@ -492,7 +525,7 @@ const dbg={on:false,speed:1,god:false,msg:''};
 try{if(localStorage.getItem('chainfish_dbg_v1')==='1')dbg.on=true;}catch(e){}
 
 let reloading=false;
-function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnels:S.tunnels,tsel:S.tsel,att:S.att,gcond:S.gcond,gtune:S.gtune,gbar:S.gbar,gbolt:S.gbolt,gdirt:S.gdirt,gtuneM:S.gtuneM,baits:S.baits,bait:S.bait,ship:S.ship,paint:S.paint,paints:S.paints,lastT:Date.now(),cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
+function snapshot(){return {gold:S.gold,upg:S.upg,map:S.map,mp:S.mp,guns:S.guns,gun:S.gun,bp:S.bp,pity:S.pity,target:S.target,ch:S.ch,chDone:S.chDone,quests:S.quests,cx:S.cx,mutSeen:S.mutSeen,rec:S.rec,farm:S.farm,opt:S.opt,glv:S.glv,dbg:S.dbgUsed?1:0,tunnels:S.tunnels,tsel:S.tsel,att:S.att,gcond:S.gcond,gtune:S.gtune,gbar:S.gbar,gbolt:S.gbolt,gdirt:S.gdirt,gtuneM:S.gtuneM,baits:S.baits,bait:S.bait,ship:S.ship,paint:S.paint,paints:S.paints,rb:S.rb,lastT:Date.now(),cores:S.cores,coreFail:S.coreFail,goldCaught:S.goldCaught,mutCaught:S.mutCaught,total:S.total,playtime:Math.round(S.playtime)};}
 function save(){if(reloading)return;try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch(e){}cloud.dirty=true;}
 const num=v=>Number.isFinite(v)?v:0;
 function loadProg(p,d){
@@ -542,6 +575,7 @@ function load(){
     if(Array.isArray(d.paints))for(let i=0;i<PAINTS.length;i++)S.paints[i]=i===0||!!d.paints[i];
     S.paint=S.paints[Math.round(num(d.paint))]?Math.round(num(d.paint)):0;
     S.lastT=num(d.lastT);
+    if(d.rb&&typeof d.rb==='object'){S.rb.pts=Math.max(0,Math.round(num(d.rb.pts)));S.rb.n=Math.max(0,Math.round(num(d.rb.n)));S.rb.totalAt=Math.max(0,num(d.rb.totalAt));S.rb.fresh=!!d.rb.fresh;for(const r of RBSTATS)S.rb.lv[r.k]=clamp(Math.round(num(d.rb.lv&&d.rb.lv[r.k])),0,r.max);}
     S.cores=Math.max(0,Math.round(num(d.cores)));S.coreFail=clamp(Math.round(num(d.coreFail)),0,10);
     if(d.opt&&typeof d.opt==='object')S.opt.autoAim=!!d.opt.autoAim;
     if(d.farm&&typeof d.farm==='object'){
@@ -618,7 +652,7 @@ function makeFish(d,edge,plain){
     x:edge?(dir>0?-30:W+30):rnd(20,W-20),y:rnd(y0,Math.max(y0+1,y1)),y0,y1,dir,st:'swim',
     seed:Math.random()*10,wf:rnd(1,2.5),wa:rnd(4,10),turnT:rnd(2,7),cool:0,
     phase:'calm',phT:0,whips:0,bonus:0,rot:0,tdx:1,tdy:0,mut:null,gold:0};
-  if(!plain&&!d.boss&&Math.random()<.07+.03*d.z+(S.map?.03:0)+(dark()>.5?.06:0)+.012*S.ship.lamp)applyMut(f,MUTS[(Math.random()*MUTS.length)|0]);
+  if(!plain&&!d.boss&&Math.random()<.07+.03*d.z+(S.map?.03:0)+(dark()>.5?.06:0)+.012*S.ship.lamp+.01*S.rb.lv.luck)applyMut(f,MUTS[(Math.random()*MUTS.length)|0]);
   return f;
 }
 function applyMut(f,m){
@@ -638,6 +672,7 @@ function initFish(){fishes.length=0;for(let z=0;z<S.unlocked;z++)for(let i=0;i<7
 function spawnBoss(z,extra,rem){
   const def=BOSSES.find(b=>b.m===S.map&&b.z===z&&!!b.extra===!!extra);if(!def)return;
   const f=makeFish(def,true);f.extra=!!extra;f.y=(f.y0+f.y1)/2;
+  if(S.rb.n>0)f.maxSt=f.stam=+(f.maxSt*(1+.2*S.rb.n)).toFixed(1);
   if(rem){f.rematch=1;f.maxSt=f.stam=+(f.maxSt*1.4).toFixed(1);f.pw*=1.15;f.val=Math.round(f.val*1.5);f.name+=' (재도전)';}
   fishes.push(f);
   toast((extra?'⚠ 수배 보스 출현! ':'⚠ 보스 출현! ')+f.name,3200);sfx('boss');S.shake=8;
@@ -693,7 +728,7 @@ function updateFish(dt){
 }
 function spawnLogic(dt){
   spawnT-=dt;if(spawnT>0)return;spawnT=1.1;
-  if(!fishes.some(f=>f.gold)&&Math.random()<.005*(1+.12*S.ship.charm)){spawnGold();return;}
+  if(!fishes.some(f=>f.gold)&&Math.random()<.005*(1+.12*S.ship.charm+.1*S.rb.lv.luck)){spawnGold();return;}
   if(!fishes.some(f=>f.chest)&&Math.random()<.008){spawnChest();return;}
   for(let z=0;z<S.unlocked;z++){
     if(!S.bossDone[z]&&S.catches[z]>=NEED&&!fishes.some(f=>f.boss&&f.z===z)){spawnBoss(z);return;}
@@ -910,7 +945,7 @@ function bgm(dt){
 /* ---------- 양식장 ---------- */
 const spInfo=n=>TYPES.find(t=>t.name===n)||BOSSES.find(t=>t.name===n);
 const tierOf=t=>t.z+3*t.m;
-const growT=t=>Math.round((t.boss?900+300*tierOf(t):120+60*tierOf(t))*(1-.04*S.ship.farm));
+const growT=t=>Math.round((t.boss?900+300*tierOf(t):120+60*tierOf(t))*Math.max(.3,1-.04*S.ship.farm-.03*S.rb.lv.farm));
 const fingerCost=t=>Math.max(5,Math.round(t.val*(t.boss?.4:.35)));
 const feedCost=t=>Math.max(3,Math.round(t.val*.15));
 const harvVal=t=>Math.round(t.val*(t.boss?1:1.3)*luckMul()*(1+.04*S.ship.farm));
@@ -920,6 +955,7 @@ const penLeft=p=>p.T-(Date.now()-p.t0)/1000;
 /* 돌연변이 코어: 양식 중인 물고기에 주입. 확률형이며 실패하면 코어가 사라지고, 연속 실패할수록 확률이 오른다(10연패 시 확정) */
 const coreRate=()=>S.coreFail>=10?1:Math.min(1,.25+.05*S.coreFail);
 function giveCore(n,why){
+  if(Math.random()<.08*S.rb.lv.core)n+=1;
   S.cores+=n;toast(`돌연변이 코어 +${n} (${why}) · 보유 ${S.cores}`,2600);sfx('bp');
 }
 function useCore(i){
@@ -1839,7 +1875,7 @@ function upBtn(k){
 const gambleMul=p=>1/(p/100)-1;
 function renderShop(){
   let h=`<h2>상점 <span style="font-size:.8em">${S.gold} G</span></h2>`;
-  const tabs=['강화','총기 공방','전리품','도전','미끼','배 개조','총기 정비','도박'];
+  const tabs=['강화','총기 공방','전리품','도전','미끼','배 개조','총기 정비','도박','환생'];
   h+=`<div class="tabs">${tabs.map((n,i)=>`<button data-t="${i}" class="${ui.tab===i?'on':''}">${n}</button>`).join('')}</div>`;
   if(ui.tab===0){
     for(const u of UPG){
@@ -1868,6 +1904,18 @@ function renderShop(){
       const sub=owned?t.desc:`처치: ${bs.name}${bs.extra?' (수배)':''} · ${MAPS[bs.m].name}`;
       h+=`<div class="row"><div><b>${owned?t.name:'???'}</b> ${tag}<br><small>${sub}</small></div>${owned?`<div class="btns">${upBtn(idx)}<button data-eq="${idx}">${eq?'해제':'장착'}</button></div>`:''}</div>`+(owned?careRow(idx):'');
     });
+  }else if(ui.tab===8){
+    h+=`<small>마지막 맵(화산 해역)의 엔딩을 보면 환생할 수 있다. 환생하면 골드, 강화, 총, 맵, 양식장, 배 개조가 모두 초기화되지만 도감, 기록, 배 도색, 환생 포인트와 찍은 스탯은 남는다. 환생할 때마다 보스 체력 +20%, 판매가 +10%.</small>`;
+    h+=`<div class="gamble"><b>환생 횟수 ${S.rb.n}회 · 보유 포인트 ${S.rb.pts} P</b></div>`;
+    for(const r of RBSTATS){
+      const l=rbLv(r.k),maxed=l>=r.max,c=rbCost(l);
+      h+=`<div class="row"><div><b>${r.name}</b> <i>Lv ${l}/${r.max}</i><br><small>${r.desc} · ${r.eff(l)}${maxed?'':' → '+r.eff(l+1)}</small></div><button data-rb="${r.k}" ${maxed||S.rb.pts<c?'disabled':''}>${maxed?'MAX':c+' P'}</button></div>`;
+    }
+    if(!rbCan())h+=`<div class="row"><div><b>환생</b><br><small>아직 불바다를 정복하지 못했다.</small></div><button disabled>잠김</button></div>`;
+    else{
+      h+=`<div class="row"><div><b>환생하기</b><br><small>지금 환생하면 <b>+${rbGain()} P</b> (기본 5 + 낚은 물고기 ${Math.max(0,S.total-S.rb.totalAt)}마리/200 + 쓰러뜨린 보스 ${rbBosses()}마리)</small></div>`;
+      h+=ui.rbSure?`<div class="btns"><button data-rbgo="1" style="background:#a33">정말 환생</button><button data-rbno="1">취소</button></div></div>`:`<button data-rbsure="1">환생</button></div>`;
+    }
   }else if(ui.tab===7){
     const gm=gambleMul(ui.gp);
     h+=`<small>확률을 고르고 건다. 성공 확률이 낮을수록 성공했을 때 많이 번다 (평균적으로는 본전). 실패하면 건 돈을 잃는다.</small>`;
@@ -2111,6 +2159,8 @@ function dbgDo(a){
     case'gold':S.gold+=1000000;break;
     case'gold2':S.gold+=100000000;break;
     case'cores':S.cores+=10;break;
+    case'rbpts':S.rb.pts+=20;break;
+    case'clearall':for(const p of S.mp){p.ended=true;p.unlocked=3;}break;
     case'baits':for(const x of BAITS)S.baits[x.k]+=20;if(!S.bait)S.bait='worm';break;
     case'bp':for(let k=0;k<GUNS.length;k++)S.bp[k]=GUNS[k].bp;break;
     case'guns':for(let i=0;i<ALLG.length;i++)S.guns[i]=true;if(S.gun<0)S.gun=0;break;
@@ -2132,7 +2182,7 @@ function dbgDo(a){
   save();renderDebug();
 }
 function renderDebug(){
-  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['baits','미끼 전부 +20'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['tun','터널 전부 설치'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
+  const L=[['gold','골드 +100만'],['gold2','골드 +1억'],['cores','코어 +10'],['rbpts','환생 포인트 +20'],['clearall','모든 맵 엔딩 처리'],['baits','미끼 전부 +20'],['bp','설계도 전부'],['guns','총 전부 해금'],['glv','총 전부 MAX'],['maps','지도·층·보스 전부 개방'],['cx','도감 전부 등록'],['farm','양식 즉시 완료'],['tun','터널 전부 설치'],['storm','폭풍'],['night','밤'],['day','낮'],['gull','갈매기'],['school','물고기 떼'],['goldfish','황금 물고기'],['chest','보물상자'],['god','무적 '+(dbg.god?'ON':'OFF')],['speed','속도 x'+dbg.speed]];
   let h=`<h2>디버그</h2><small>테스트용이에요. 치트를 쓴 세이브에는 표시가 남아요.</small><div class="pick">${L.map(([a,t])=>`<button data-dg="${a}">${t}</button>`).join('')}</div>`;
   h+=`<div style="text-align:left"><b>보스 소환 (${MAPS[S.map].name})</b></div><div class="pick">${BOSSES.map((x,i)=>x.m===S.map?`<button data-dgb="${i}" class="${x.extra?'':'boss'}">${x.name}</button>`:'').join('')}</div>`;
   h+=`<div class="foot"><button id="dbgClose">닫기</button></div>`;
@@ -2263,6 +2313,10 @@ el.shopBox.addEventListener('click',e=>{
     if(k>=0&&k<GUNS.length&&gunOpen(k)&&!S.guns[k]){S.target=k;sfx('bp');save();renderShop();}
     return;
   }
+  if(b.dataset.rb!==undefined){rbBuy(b.dataset.rb);renderShop();return;}
+  if(b.dataset.rbsure!==undefined){ui.rbSure=true;renderShop();return;}
+  if(b.dataset.rbno!==undefined){ui.rbSure=false;renderShop();return;}
+  if(b.dataset.rbgo!==undefined){ui.rbSure=false;rebirth();return;}
   if(b.dataset.cgo!==undefined){ui.tab=6;ui.careK=parseInt(b.dataset.cgo,10);renderShop();return;}
   if(b.dataset.csel!==undefined){ui.careK=parseInt(b.dataset.csel,10);care=null;renderShop();return;}
   if(b.dataset.rep!==undefined){const [kk,pp]=b.dataset.rep.split(':');repairPart(parseInt(kk,10),pp);renderShop();return;}
@@ -2374,10 +2428,11 @@ function frame(ts){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloud.token&&cloud.dirty&&!cloud.conflict){cloud.lastTry=0;cloudTick();}});
 load();fillQuests();initFish();fit();
+if(S.rb.fresh){S.rb.fresh=false;save();} // 환생 직후: 플래그를 지우고 save()가 cloud.dirty를 켜서 클라우드에도 반영
 (function(){if(S.ship.crew>0&&S.lastT>0){const mins=Math.min(480,(Date.now()-S.lastT)/60000);if(mins>=1){const v=Math.round(crewRate(S.ship.crew)*mins);S.gold+=v;setTimeout(()=>toast('선원들이 자리를 지키는 동안 '+v+' G를 벌었다 ('+Math.round(mins)+'분)',4000),600);}}S.lastT=Date.now();})();
 if(document.fonts&&document.fonts.load){try{document.fonts.load('16px Galmuri11');}catch(e){}}
 if($('btnStart')&&localStorage&&(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})())$('btnStart').textContent='이어하기';
-window.__cf={gambleMul,enterTunnel,exitTunnel,tunnelZ,tunnelBottom,repairPart,cleanStart,cleanWipe,cleanWipeEnd,cleanOil,OILS,partCost,dirtF,tuneF,cf,get care(){return care;},careGun,setAtt,wearGun,careCost,attCost,condF,gmul,ATT,SHIP,PAINTS,shipCost,crewRate,shipTn,paintCols,BAB,BSK,initBoss,bossPhase,bossSkill,BAITS,useBait,cycleBait,applyBait,hookFish,get castBait(){return castBait;},dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
+window.__cf={reelPow,RBSTATS,rbGain,rbBuy,rebirth,rbCan,rbLv,rbCost,gambleMul,enterTunnel,exitTunnel,tunnelZ,tunnelBottom,repairPart,cleanStart,cleanWipe,cleanWipeEnd,cleanOil,OILS,partCost,dirtF,tuneF,cf,get care(){return care;},careGun,setAtt,wearGun,careCost,attCost,condF,gmul,ATT,SHIP,PAINTS,shipCost,crewRate,shipTn,paintCols,BAB,BSK,initBoss,bossPhase,bossSkill,BAITS,useBait,cycleBait,applyBait,hookFish,get castBait(){return castBait;},dbg,dbgDo,dbgUnlock,upgradeGun,upCost,upCores,maxLv,gr,gv,toggleDebug,renderDebug,cloud,cloudAuth,cloudPush,cloudSync,cloudPull,cloudLogout,snapshot,applyCloud,renderSettings,update,draw,S,hk,inp,fishes,ui,cam,UPG,GUNS,MUTS,spawnGold,applyMut,makeFish,pickType,switchMap,toggleShop,renderShop,renderMaps,gun,ALLG,TROPHY,CHALL,BOSSES,PITY,addPieces,chEvt,spawnChest,spawnBoss,giveTrophy,targetGun,gunOpen,land,maxWhips,TYPES,obs,ev,newQuest,fillQuests,qEvt,harvest,giveCore,useCore,coreRate,renderFarm,renderJournal,tickFarm,fireAimed,startSchool,killGull,maybeGull,dark,quip,spInfo,penLeft,growT,fingerCost,harvVal,checkObs,hitObs,openPanel,spawnBoss,TUNNEL,toggleSettings,renderSettings,toggleFarm,toggleJournal,mapOpen};
 requestAnimationFrame(frame);
 })();
 </script>
