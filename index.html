@@ -1835,8 +1835,8 @@ function upBtn(k){
   const c=upCost(k),n=upCores(k);
   return `<button data-up="${k}" ${S.gold<c||S.cores<n?'disabled':''}>강화 ${c} G${n?' +코어 '+n:''}</button>`;
 }
-/* 도박: 성공 확률 p% 일 때 이익 배수 = 0.9/p - 1 (기대값 0.9로 동일) */
-const gambleMul=p=>.9/(p/100)-1;
+/* 도박: 성공 확률 p% 일 때 이익 배수 = 1/p - 1 (기대값 1.0, 손해 없는 공정한 배당) */
+const gambleMul=p=>1/(p/100)-1;
 function renderShop(){
   let h=`<h2>상점 <span style="font-size:.8em">${S.gold} G</span></h2>`;
   const tabs=['강화','총기 공방','전리품','도전','미끼','배 개조','총기 정비','도박'];
@@ -1870,7 +1870,7 @@ function renderShop(){
     });
   }else if(ui.tab===7){
     const gm=gambleMul(ui.gp);
-    h+=`<small>확률을 고르고 건다. 성공 확률이 낮을수록 성공했을 때 많이 번다 (기대값은 모두 같다). 실패하면 건 돈을 잃는다.</small>`;
+    h+=`<small>확률을 고르고 건다. 성공 확률이 낮을수록 성공했을 때 많이 번다 (평균적으로는 본전). 실패하면 건 돈을 잃는다.</small>`;
     h+=`<div class="tabs">${[20,50,70].map(p=>`<button data-gp="${p}" class="${ui.gp===p?'on':''}">성공 ${p}% · 이익 ×${gambleMul(p).toFixed(2).replace(/\.?0+$/,'')}</button>`).join('')}</div>`;
     if(ui.gmsg)h+=`<div class="gamble" style="color:#ffd23f;font-size:1.05em">${esc(ui.gmsg)}</div>`;
     h+=`<div class="gamble"><b>보유 ${S.gold} G</b></div>`;
